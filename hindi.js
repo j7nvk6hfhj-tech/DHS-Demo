@@ -255,6 +255,12 @@
   p(/^typed by hand$/, () => "हाथ से टाइप किया");
   p(R("Closed: " + DD), m => "बंद: " + m[1]);
   p(R("In progress: " + DD), m => "चालू: " + m[1]);
+  p(R("Column (\\d+)"), m => "कॉलम " + m[1]);
+  p(R("Fill in every product, 0 if there are none\\. Still blank: (.+)\\."), m => "हर प्रोडक्ट भरें, न हो तो 0। अभी खाली: " + m[1] + "।");
+  p(R("Product in column (\\d+)"), m => "कॉलम " + m[1] + " का प्रोडक्ट");
+  p(R("e\\.g\\. (.+?): ([+−-]?[\\d,]+)"), m => "जैसे " + m[1] + ": " + m[2]);
+  p(R("Two columns are set to (.+?)\\. Each product can be in one column only\\."), m => "दो कॉलम " + m[1] + " पर सेट हैं। हर प्रोडक्ट एक ही कॉलम में हो सकता है।");
+  p(R("(\\d+) rows read for (.+?)\\. (Columns taken from the heading row: check them below\\.|Check which product each column is, below\\.)"), m => dep(m[2]) + " के लिए " + m[1] + " लाइनें पढ़ी गईं। " + (m[3].startsWith("Columns") ? "कॉलम हेडिंग वाली लाइन से लिए गए: नीचे जाँचें।" : "नीचे जाँचें कि कौन-सा कॉलम कौन-सा प्रोडक्ट है।"));
   p(R("Today: " + DD + " \\(opening only\\)"), m => "आज: " + m[1] + " (केवल शुरुआती)");
   p(R("Waiting for the SAP stock: " + DD), m => "SAP स्टॉक का इंतज़ार: " + m[1]);
   p(R("Nothing here is live\\. Today's billing and dispatches show after 12 am; the day closes when the SAP stock of " + DD + " is uploaded\\."), m => "यहाँ कुछ भी लाइव नहीं है। आज की बिलिंग और डिस्पैच रात 12 बजे के बाद दिखेंगे; " + m[1] + " का SAP स्टॉक अपलोड होने पर दिन बंद होगा।");
@@ -267,7 +273,7 @@
   p(R("(\\d+)% full"), m => m[1] + "% भरा");
   p(/^over capacity$/, () => "क्षमता से ज़्यादा");
   p(/^near capacity$/, () => "क्षमता के करीब");
-  p(R("Physical audit this morning by (.+?): (.*?)(matched the worked-out stock| against the worked-out stock)"), m => "आज सुबह " + m[1] + " ने फ़िज़िकल ऑडिट किया: " + (m[3] === "matched the worked-out stock" ? "निकाले गए स्टॉक से मेल खाया" : "निकाले गए स्टॉक से अंतर " + m[2]));
+  p(R("Physical stock counted this morning by (.+?): (.*?)(matched the worked-out stock| against the worked-out stock)"), m => "आज सुबह " + m[1] + " ने फ़िज़िकल स्टॉक गिना: " + (m[3] === "matched the worked-out stock" ? "निकाले गए स्टॉक से मेल खाया" : "निकाले गए स्टॉक से अंतर " + m[2]));
   p(R("Adjusted: (.+)"), m => "एडजस्ट: " + m[1]);
   p(R("adjusted (.+)"), m => "एडजस्ट " + m[1]);
   p(R("(.+?): SAP stock went down ([\\d,.]+) more than the billing in the register\\. An invoice may be missing from the register, or a figure was read wrong\\."),
@@ -310,13 +316,13 @@
   p(R("SAP stock of " + DD + " saved\\."), m => m[1] + " का SAP स्टॉक सेव हुआ।");
   p(R("The screenshot at (.+)"), m => m[1] + " पर स्क्रीनशॉट");
   // reports
-  p(R("(.+?): no audit since the book started"), m => dep(m[1]) + ": बुक शुरू होने के बाद कोई ऑडिट नहीं");
-  p(R("(.+?): last audit " + DD), m => dep(m[1]) + ": पिछला ऑडिट " + m[2]);
+  p(R("(.+?): not counted since the book started"), m => dep(m[1]) + ": बुक शुरू होने के बाद गिनती नहीं हुई");
+  p(R("(.+?): last counted " + DD), m => dep(m[1]) + ": पिछली गिनती " + m[2]);
   p(R("next due in (\\d+) days?"), m => "अगला " + m[1] + " दिन में");
   p(/^due now$/, () => "अभी बाकी");
   p(R("by (.+)"), m => m[1] + " ने");
   p(R("(.+?) ([+−-][\\d,]+) bags"), m => m[1] + " " + m[2] + " बैग");
-  p(R("Audit saved: (.+?), " + DD), m => "ऑडिट सेव हुआ: " + dep(m[1]) + ", " + m[2]);
+  p(R("Physical stock saved: (.+?), " + DD), m => "फ़िज़िकल स्टॉक सेव हुआ: " + dep(m[1]) + ", " + m[2]);
   p(R("Saved\\. The difference from the worked-out stock shows on the day sheet once the SAP stock of " + DD + " is uploaded\\."), m => "सेव हुआ। " + m[1] + " का SAP स्टॉक अपलोड होने पर निकाले गए स्टॉक से अंतर दिन की शीट पर दिखेगा।");
   p(R("That day hasn't been worked out (?:yet )?\\(its SAP stock is needed\\)\\."), () => "उस दिन का हिसाब अभी नहीं बना (उसका SAP स्टॉक चाहिए)।");
   p(R("Downloaded the day sheet of " + DD + "\\."), m => m[1] + " की दिन की शीट डाउनलोड हुई।");
@@ -1461,7 +1467,22 @@
   "Preview: use a sample register": "प्रीव्यू: सैंपल रजिस्टर इस्तेमाल करें",
   "Preview: use a sample screenshot": "प्रीव्यू: सैंपल स्क्रीनशॉट इस्तेमाल करें",
   "Opening only": "केवल शुरुआती",
-  "Waiting for SAP": "SAP का इंतज़ार"
+  "Waiting for SAP": "SAP का इंतज़ार",
+  "This computer didn't let the page open that file. Save it to the Desktop or Downloads first (if it came on WhatsApp, email or iCloud, download it fully), close it in Excel, then choose it again. On a Mac, if it still fails: System Settings → Privacy & Security → Files & Folders → Google Chrome → turn on Desktop, Documents and Downloads.": "इस कंप्यूटर ने पेज को वह फ़ाइल खोलने नहीं दी। पहले उसे Desktop या Downloads में सेव करें (अगर WhatsApp, ईमेल या iCloud से आई है, तो पूरी डाउनलोड करें), Excel में बंद करें, फिर दोबारा चुनें। Mac पर फिर भी न हो तो: System Settings → Privacy & Security → Files & Folders → Google Chrome → Desktop, Documents और Downloads चालू करें।",
+  "Couldn't open this picture. Choose the screenshot (PNG or JPG) as it came; if it's on WhatsApp or iCloud, save it to this computer first.": "यह तस्वीर खुल नहीं सकी। स्क्रीनशॉट (PNG या JPG) जैसा आया वैसा चुनें; अगर WhatsApp या iCloud पर है, तो पहले इस कंप्यूटर में सेव करें।",
+  "Which product is each column? (in the order of your sheet)": "हर कॉलम कौन-सा प्रोडक्ट है? (आपकी शीट के क्रम में)",
+  "Leave out (total or other)": "छोड़ दें (कुल या कुछ और)",
+  "No column is set to a product.": "कोई कॉलम किसी प्रोडक्ट पर सेट नहीं है।",
+  "Copy the dealer rows from Excel: the name, then one column per product, in any order (copy the heading row too and the page picks the products up from it). Bags; minus = pendency, plus = advance. You can change which product each column is after reading.": "एक्सेल से डीलर की लाइनें कॉपी करें: नाम, फिर हर प्रोडक्ट का एक कॉलम, किसी भी क्रम में (हेडिंग वाली लाइन भी कॉपी करें, पेज उसी से प्रोडक्ट पहचान लेगा)। बैग; माइनस = पेंडेंसी, प्लस = एडवांस। पढ़ने के बाद आप बदल सकते हैं कि कौन-सा कॉलम कौन-सा प्रोडक्ट है।",
+  "3 · Physical stock": "3 · फ़िज़िकल स्टॉक",
+  "The bags physically present in a depot, counted that morning. Pick the depot and fill in each product. From that day the depot carries on from these figures; any difference from the worked-out godown stock is kept and shown on the day sheet. Every depot at least once in 15 days.": "उस सुबह गिने गए, डिपो में असल में मौजूद बैग। डिपो चुनें और हर प्रोडक्ट भरें। उस दिन से डिपो इन्हीं आँकड़ों से आगे चलता है; निकाले गए गोदाम स्टॉक से कोई भी अंतर रखा जाता है और दिन की शीट पर दिखता है। हर डिपो कम से कम 15 दिन में एक बार।",
+  "Note (optional)": "टिप्पणी (वैकल्पिक)",
+  "e.g. 12 torn bags set aside": "जैसे 12 फटे बैग अलग रखे",
+  "Save physical stock": "फ़िज़िकल स्टॉक सेव करें",
+  "Downloads, adjustments and changes in the sale register.": "डाउनलोड, एडजस्टमेंट और सेल रजिस्टर में बदलाव।",
+  "Every morning by 11:00: the sale register and the SAP stock screenshot; the physical stock whenever a depot is counted. The day sheet works out everything else.": "हर सुबह 11:00 बजे तक: सेल रजिस्टर और SAP स्टॉक का स्क्रीनशॉट; और जब भी कोई डिपो गिना जाए, उसका फ़िज़िकल स्टॉक। बाकी सब दिन की शीट खुद निकाल लेती है।",
+  "Count each depot every (days)": "हर डिपो की गिनती हर (दिन)",
+  "Bags counted can't be below 0.": "गिने गए बैग 0 से कम नहीं हो सकते।"
   });
 
   window.DHSHindi = { set, add, tr: s => tr(s), get on() { return on; } };

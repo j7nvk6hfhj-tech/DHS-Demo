@@ -466,7 +466,7 @@ function briefAlerts(){
     if (v && v.how === "typed") A.push({ amber: true, title: "This morning's SAP stock was typed by hand", lines: [`${v.by} typed every figure instead of uploading the screenshot, so no picture is kept. Ask for the screenshot and compare.`] });
     else if (v && v.typedRows) A.push({ amber: true, title: "Part of this morning's SAP stock was typed by hand", lines: [`${v.by} typed ${v.typedRows} depot row${v.typedRows > 1 ? "s" : ""} the screenshot reading couldn't find. The screenshot is kept on Stock → Day sheet.`] });
     if ((book.checks || []).length) A.push({ title: `${book.checks.length} stock check${book.checks.length > 1 ? "s" : ""} in the last 7 days`, act: "stock", lines: book.checks.slice(0, 8) });
-    if ((book.auditsDue || []).length) A.push({ amber: true, title: "Physical audit due", lines: book.auditsDue.map(x => x + ": count the godown and enter it on Stock → Reports.") });
+    if ((book.auditsDue || []).length) A.push({ amber: true, title: "Physical stock count due", lines: book.auditsDue.map(x => x + ": count the godown and enter it on Stock → Morning upload → Physical stock.") });
     if (book.unmatchedDash || book.unmatchedProd) A.push({ amber: true, title: "Names to match on Stock → Setup", act: "stock", lines: [
       book.unmatchedDash ? `${book.unmatchedDash} dashboard dealer name${book.unmatchedDash > 1 ? "s" : ""} not matched to a SAP dealer: their dispatches don't reach their billing.` : "",
       book.unmatchedProd ? `${book.unmatchedProd} SAP product name${book.unmatchedProd > 1 ? "s" : ""} not matched to your products: left out of the stock.` : ""].filter(Boolean) });

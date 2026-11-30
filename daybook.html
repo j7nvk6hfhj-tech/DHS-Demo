@@ -495,6 +495,12 @@ table.sheet.mini .sh { display: none; }
   #d-dealers .tbl-wrap { max-height: none; }
 }
 @media (max-width: 600px) { table.sheet.dl.only tr { grid-template-columns: minmax(0, 1fr); } }
+/* the pasted dealer sheet: which product each column is */
+.colmap { display: grid; gap: var(--s2); border: 1px solid var(--line); border-radius: var(--r-lg); padding: var(--s3); background: var(--head); margin-bottom: var(--s3); }
+.colgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); gap: var(--s2) var(--s3); }
+.colpick { display: grid; gap: 3px; min-width: 0; }
+.colpick .k { font: 600 11.5px var(--f-body); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.colpick small { color: var(--muted); font-size: var(--t-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 </style>
 </head>
 <body>
@@ -525,23 +531,38 @@ table.sheet.mini .sh { display: none; }
   <section id="view-up" class="view" aria-labelledby="tab-up">
     <div class="head"><div>
       <h2>Morning upload</h2>
-      <p class="sub">Every morning by 11:00: the sale register and the SAP stock screenshot. The day sheet works out everything else.</p>
+      <p class="sub">Every morning by 11:00: the sale register and the SAP stock screenshot; the physical stock whenever a depot is counted. The day sheet works out everything else.</p>
     </div></div>
     <div id="upStatus" class="upstatus"></div>
     <div class="panel" id="regPanel">
       <div class="phead"><div><h3>1 · Sale register</h3>
         <p class="hint">The Excel file from SAP with every invoice of the month so far. Upload it first: the stock check uses yesterday's billing.</p></div></div>
-      <label class="filebtn"><input type="file" id="regFile" accept=".xlsx,.xls" aria-label="Sale register file"><span class="btn ghost">Choose the sale register</span></label>
+      <label class="filebtn"><input title=" " type="file" id="regFile" accept=".xlsx,.xls" aria-label="Sale register file"><span class="btn ghost">Choose the sale register</span></label>
       <div id="regOut" class="stack"></div>
     </div>
     <div class="panel" id="sapPanel">
       <div class="phead"><div><h3>2 · SAP stock</h3>
         <p class="hint">The stock screenshot from the central MIS, as it came (forwarded on WhatsApp is fine; not a photo of a screen). It is read on this device; the picture is kept with the day for the Admin.</p></div></div>
       <div class="actions">
-        <label class="filebtn"><input type="file" id="sapFile" accept="image/*" aria-label="SAP stock screenshot"><span class="btn ghost">Choose the screenshot</span></label>
+        <label class="filebtn"><input title=" " type="file" id="sapFile" accept="image/*" aria-label="SAP stock screenshot"><span class="btn ghost">Choose the screenshot</span></label>
         <button class="btn ghost small" id="sapType" type="button">Type the figures instead</button>
       </div>
       <div id="sapOut" class="stack"></div>
+    </div>
+    <div class="panel" id="auditPanel">
+      <div class="phead"><div><h3>3 · Physical stock</h3>
+        <p class="hint">The bags physically present in a depot, counted that morning. Pick the depot and fill in each product. From that day the depot carries on from these figures; any difference from the worked-out godown stock is kept and shown on the day sheet. Every depot at least once in 15 days.</p></div></div>
+      <div id="a-due" class="stack"></div>
+      <form id="auditForm" class="stack" autocomplete="off">
+        <div class="row">
+          <div class="field"><label class="lbl" for="a-depSel">Depot</label><select id="a-depSel"></select></div>
+          <div class="field"><label class="lbl" for="a-date">Counted on the morning of</label><input type="date" id="a-date" required></div>
+        </div>
+        <div id="a-grid" class="ogrid"></div>
+        <div class="field"><label class="lbl" for="a-reason">Note (optional)</label><input id="a-reason" placeholder="e.g. 12 torn bags set aside"></div>
+        <div class="actions"><button class="btn" type="submit" id="a-save">Save physical stock</button><span class="hint" id="a-msg"></span></div>
+      </form>
+      <div id="a-list"></div>
     </div>
   </section>
 
@@ -569,7 +590,7 @@ table.sheet.mini .sh { display: none; }
   <!-- REPORTS -->
   <section id="view-rep" class="view" aria-labelledby="tab-rep" hidden>
     <div class="head"><div><h2>Reports</h2>
-      <p class="sub">Downloads, the physical audit every 15 days, adjustments and changes in the sale register.</p></div></div>
+      <p class="sub">Downloads, adjustments and changes in the sale register.</p></div></div>
     <div class="panel">
       <div class="phead"><div><h3>Download</h3><p class="hint">Excel files of a day sheet, or of a whole month by dealer.</p></div></div>
       <div class="row">
@@ -578,20 +599,6 @@ table.sheet.mini .sh { display: none; }
       </div>
       <div class="actions"><button class="btn ghost" id="r-dayBtn" type="button">Download the day sheet</button><button class="btn ghost" id="r-monthBtn" type="button">Download the month</button></div>
       <p class="hint" id="r-msg"></p>
-    </div>
-    <div class="panel" id="auditPanel">
-      <div class="phead"><div><h3>Physical audit</h3><p class="hint">Every 15 days per depot. Enter the bags counted that morning; the difference from the worked-out godown stock is kept with a reason, and the depot carries on from the count.</p></div></div>
-      <div id="a-due" class="stack"></div>
-      <form id="auditForm" class="stack" autocomplete="off">
-        <div class="row">
-          <div class="field"><label class="lbl" for="a-date">Counted on the morning of</label><input type="date" id="a-date" required></div>
-          <div class="field"><span class="lbl">Depot</span><div class="seg" id="a-dep" role="group" aria-label="Depot"></div></div>
-        </div>
-        <div id="a-grid" class="ogrid"></div>
-        <div class="field"><label class="lbl" for="a-reason">Reason for any difference</label><input id="a-reason" placeholder="e.g. 12 torn bags, loading shortage"></div>
-        <div class="actions"><button class="btn" type="submit" id="a-save">Save audit</button><span class="hint" id="a-msg"></span></div>
-      </form>
-      <div id="a-list"></div>
     </div>
     <div class="panel" id="adjPanel">
       <div class="phead"><div><h3>Adjustments</h3><p class="hint">Only the Admin. A correction to a dealer's balance or a depot's godown stock on a day, with a reason. Everyone sees it on the day sheet.</p></div></div>
@@ -649,7 +656,7 @@ table.sheet.mini .sh { display: none; }
     <div class="panel">
       <div class="phead"><div><h3>11:00 reminder</h3><p class="hint">If the morning upload isn't done by 11:00, this person gets an email and your Brief shows it.</p></div></div>
       <div class="row"><div class="field"><label class="lbl" for="s-remind">Morning upload done by</label><select id="s-remind"></select></div>
-        <div class="field"><label class="lbl" for="s-every">Physical audit every (days)</label><input id="s-every" type="number" min="7" max="60" step="1"></div></div>
+        <div class="field"><label class="lbl" for="s-every">Count each depot every (days)</label><input id="s-every" type="number" min="7" max="60" step="1"></div></div>
       <div class="actions"><button class="btn" id="s-remindSave" type="button">Save</button><span class="hint" id="s-remindMsg"></span></div>
     </div>
     <div class="panel">
@@ -1036,7 +1043,7 @@ function depotCard(s, g){
     const f = el("div", "fill " + cls); f.style.width = Math.min(100, pct) + "%"; bar.append(f);
     card.append(el("div", "lbl", "Capacity: " + fmt(capB) + (unit === "mt" ? " MT" : " bags") + " · " + Math.round(pct) + "% full" + (cls === "bad" ? " · over capacity" : cls === "warn" ? " · near capacity" : "")), bar);
   }
-  if (d.audit) card.append(el("p", "hint", "Physical audit this morning by " + nameOfEmail(d.audit.by) + ": " + Object.entries(d.auditDiff || {}).filter(([, v]) => v).map(([k, v]) => pname(k) + " " + fmtS(v)).join(", ") + (isZero(d.auditDiff) ? "matched the worked-out stock" : " against the worked-out stock") + (d.audit.reason ? " · " + d.audit.reason : "")));
+  if (d.audit) card.append(el("p", "hint", "Physical stock counted this morning by " + nameOfEmail(d.audit.by) + ": " + Object.entries(d.auditDiff || {}).filter(([, v]) => v).map(([k, v]) => pname(k) + " " + fmtS(v)).join(", ") + (isZero(d.auditDiff) ? "matched the worked-out stock" : " against the worked-out stock") + (d.audit.reason ? " · " + d.audit.reason : "")));
   if (d.adj && !isZero(d.adj)) card.append(el("p", "hint", "Adjusted: " + Object.entries(d.adj).map(([k, v]) => pname(k) + " " + fmtS(v)).join(", ")));
   for (const c of d.checks) {
     const t = c.t === "fell" ? `${pname(c.k)}: SAP stock went down ${fmt(c.n)} more than the billing in the register. An invoice may be missing from the register, or a figure was read wrong.`
@@ -1143,7 +1150,7 @@ const onRegister = e => { const f = e.target.files && e.target.files[0]; if (f) 
 async function handleRegister(f){
   const out = $("#regOut"), clear = () => { $("#regFile").value = ""; };
   out.replaceChildren(el("p", "hint", "Reading the sale register…"));
-  let r; try { r = await readRegister(f); } catch (err) { out.replaceChildren(el("p", "err", err && err.message && !/^xlsx$/.test(err.message) ? err.message : "Couldn't read that file. Check your internet connection (the Excel reader loads from the web) and try again.")); clear(); return; }
+  let r; try { r = await readRegister(f); } catch (err) { out.replaceChildren(el("p", "err", unreadable(err) ? UNREADABLE : err && err.message && !/^xlsx$/.test(err.message) && err.name === "Error" ? err.message : "Couldn't read that file. Check your internet connection (the Excel reader loads from the web) and try again.")); clear(); return; }
   if (!r.byMonth.size) { out.replaceChildren(el("p", "err", "No invoices for Transport Nagar, Harrawala or Doiwala in this file.")); clear(); return; }
   const months = [...r.byMonth.keys()].sort(), plan = [];
   out.replaceChildren();
@@ -1214,6 +1221,10 @@ async function ocrEngine(){
     await w.setParameters(mode === "num" ? { tessedit_pageseg_mode: "7", tessedit_char_whitelist: "0123456789.,-" } : { tessedit_pageseg_mode: mode === "line" ? "7" : "6", tessedit_char_whitelist: "" }); };
   return { read: async (c, mode) => { await set(mode); const r = await w.recognize(c); return { text: r.data.text, conf: r.data.confidence }; }, end: () => w.terminate() };
 }
+// the computer refused to hand the file over (still downloading, in the cloud only, changed after choosing it, or the
+// browser isn't allowed into that folder): said in plain words (1 Dec 2026)
+const UNREADABLE = "This computer didn't let the page open that file. Save it to the Desktop or Downloads first (if it came on WhatsApp, email or iCloud, download it fully), close it in Excel, then choose it again. On a Mac, if it still fails: System Settings → Privacy & Security → Files & Folders → Google Chrome → turn on Desktop, Documents and Downloads.";
+const unreadable = e => !!e && (e.name === "NotReadableError" || e.name === "NotFoundError" || /could not be read|permission/i.test(String(e.message || "")));
 const loadImage = file => new Promise((res, rej) => { const u = URL.createObjectURL(file), i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("image")); i.src = u; });
 // the table's ruled lines: long unbroken runs of darker pixels across most of the picture
 function findGrid(cv){
@@ -1483,7 +1494,7 @@ async function handleScreenshot(f){
     startVerify(res, f, "photo");
   } catch (err) {
     out.replaceChildren(el("p", "err", err && err.message === "grid" ? "Couldn't find the table in this picture. Use the screenshot as it came (not a photo of a screen), or type the figures."
-      : err && err.message === "ocr" ? "The reader didn't load. Check your internet connection and try again, or type the figures." : "Couldn't read this picture. Try again, or type the figures."));
+      : err && err.message === "ocr" ? "The reader didn't load. Check your internet connection and try again, or type the figures." : unreadable(err) ? UNREADABLE : err && err.message === "image" ? "Couldn't open this picture. Choose the screenshot (PNG or JPG) as it came; if it's on WhatsApp or iCloud, save it to this computer first." : "Couldn't read this picture. Try again, or type the figures."));
     const b = el("button", "btn ghost small", "Type the figures instead"); b.type = "button"; b.addEventListener("click", () => startVerify({ date: istDay(), rows: Object.fromEntries(DEP.map(d => [d.k, null])) }, null, "typed")); out.append(b);
   }
 }
@@ -1499,9 +1510,9 @@ function renderReports(){
     const last = [...audits.values()].filter(a => a.g === d.k).map(a => a.date).sort().pop() || "";
     const from = last || setup.start; if (!from) continue;
     const left = every - Math.round((Date.parse(today) - Date.parse(from)) / 864e5);
-    due.append(el("p", left <= 0 ? "err" : "hint", d.label + ": " + (last ? "last audit " + dmy(last) : "no audit since the book started") + (left <= 0 ? " · due now" : " · next due in " + left + (left === 1 ? " day" : " days"))));
+    due.append(el("p", left <= 0 ? "err" : "hint", d.label + ": " + (last ? "last counted " + dmy(last) : "not counted since the book started") + (left <= 0 ? " · due now" : " · next due in " + left + (left === 1 ? " day" : " days"))));
   }
-  const seg = $("#a-dep"); if (!seg.childElementCount) for (const d of DEP) { const b = el("button", "", d.label); b.type = "button"; b.dataset.g = d.k; b.setAttribute("aria-pressed", String(d.k === "TPN")); seg.append(b); }
+  const ds = $("#a-depSel"); if (!ds.childElementCount) for (const d of DEP) { const o = el("option", "", d.label); o.value = d.k; ds.append(o); }
   if (!$("#a-date").value) $("#a-date").value = today;
   renderAuditGrid();
   $("#auditForm").hidden = !canEdit;
@@ -1550,22 +1561,26 @@ async function renderChanges(){
   } catch (e) { box.replaceChildren(el("p", "hint", "Couldn't load them. Check your connection.")); }
 }
 function renderAuditGrid(){
-  const g = [...$("#a-dep").children].find(b => b.getAttribute("aria-pressed") === "true"); const dep = g ? g.dataset.g : "TPN";
+  const dep = $("#a-depSel").value || "TPN";
   const date = $("#a-date").value, s = days.get(date), exp = s && s.dep ? s.dep[dep].gO : null;
   const grid = $("#a-grid"), keep = Object.fromEntries([...grid.querySelectorAll("input")].map(i => [i.dataset.k, i.value]));
   grid.replaceChildren();
   for (const p of PRODS) {
     const lab = el("label"); lab.append(el("span", "k", p.label || p.name));
     const i = el("input"); i.type = "number"; i.min = "0"; i.step = "1"; i.inputMode = "numeric"; i.dataset.k = p.key; i.value = keep[p.key] || ""; i.setAttribute("aria-label", p.name + " bags counted");
-    lab.append(i, el("small", "", exp && s.dep[dep].audit == null ? "worked out " + inr(exp[p.key] || 0) : "")); grid.append(lab);
+    lab.append(i); grid.append(lab);   // the worked-out figure isn't shown while counting, so it can't be copied
   }
 }
 async function onAudit(e){
   e.preventDefault();
-  const g = [...$("#a-dep").children].find(b => b.getAttribute("aria-pressed") === "true").dataset.g, date = $("#a-date").value, msg = $("#a-msg");
+  const g = $("#a-depSel").value || "TPN", date = $("#a-date").value, msg = $("#a-msg");
   const counts = {}; for (const i of $("#a-grid").querySelectorAll("input")) if (i.value !== "") counts[i.dataset.k] = Math.round(Number(i.value));
   if (!date) { msg.textContent = "Pick the date."; return; }
   if (!Object.keys(counts).length) { msg.textContent = "Enter the bags counted."; return; }
+  // every product must be filled in (0 if none): a blank would count as 0 bags and throw the depot's stock off
+  const blank = PRODS.filter(p => counts[p.key] == null);
+  if (blank.length) { msg.textContent = "Fill in every product, 0 if there are none. Still blank: " + blank.map(p => p.name).join(", ") + "."; const i = $("#a-grid input[data-k=" + blank[0].key + "]"); if (i) i.focus(); return; }
+  if (Object.values(counts).some(n => n < 0)) { msg.textContent = "Bags counted can't be below 0."; return; }
   if (date > istDay()) { msg.textContent = "That date is in the future."; return; }
   // the worked-out stock of that morning, if that day is in already (before the SAP stock is uploaded it isn't: the
   // difference then shows on the day sheet once it is)
@@ -1573,11 +1588,10 @@ async function onAudit(e){
   const expected = !known ? null : s.dep[g].audit ? addTo(copyOf(s.dep[g].gO), s.dep[g].auditDiff || {}, -1) : copyOf(s.dep[g].gO);
   for (const p of PRODS) if (counts[p.key] == null) counts[p.key] = 0;
   const diff = expected ? addTo(copyOf(counts), expected, -1) : {}, reason = $("#a-reason").value.trim();
-  if (!isZero(diff) && reason.length < 3) { msg.textContent = "There is a difference: write the reason."; return; }
   msg.textContent = "Saving…";
   try { await setDoc(doc(fdb, "bookAudit", date + "_" + g), { date, g, counts, expected, reason, by: me, at: new Date().toISOString() });
     await forgetFrom(date); msg.textContent = ""; $("#a-reason").value = ""; for (const i of $("#a-grid").querySelectorAll("input")) i.value = "";
-    toast("Audit saved: " + DLAB[g] + ", " + dmy(date)); await refresh();
+    toast("Physical stock saved: " + DLAB[g] + ", " + dmy(date)); await refresh();
     if (!known) msg.textContent = "Saved. The difference from the worked-out stock shows on the day sheet once the SAP stock of " + dmy(date) + " is uploaded.";
   } catch (err) { msg.textContent = err && err.code === "permission-denied" ? "Not allowed." : "Couldn't save. Check your connection and try again."; }
 }
@@ -1640,7 +1654,7 @@ function renderSetup(){
   if (!$("#s-date").value) $("#s-date").value = setup.start || istDay();
   const seg = $("#s-dep"); if (!seg.childElementCount) for (const d of DEP) { const b = el("button", "", d.label); b.type = "button"; b.dataset.g = d.k; seg.append(b); }
   for (const b of seg.children) { b.setAttribute("aria-pressed", String(b.dataset.g === pasteDep)); b.textContent = DLAB[b.dataset.g] + (pasted[b.dataset.g] ? " ✓" : ""); }
-  $("#s-pasteHint").textContent = "Copy the dealer rows from Excel: the name, then " + PRODS.map(p => p.label || p.name).join(", ") + " (a total at the end is fine). Bags; minus = pendency, plus = advance.";
+  $("#s-pasteHint").textContent = "Copy the dealer rows from Excel: the name, then one column per product, in any order (copy the heading row too and the page picks the products up from it). Bags; minus = pendency, plus = advance. You can change which product each column is after reading.";
   renderPasted();
   renderProductMatch(); renderDealerMatch(); renderRemind(); renderCapacity(); renderAccess();
 }
@@ -1649,29 +1663,80 @@ function dealerOptions(){
   if (opening && opening.names) for (const [id, nm] of Object.entries(opening.names)) if (!ids.has(id)) ids.set(id, nm + (/^\d+$/.test(id) ? " · " + id : ""));
   return [...ids.entries()].sort((a, b) => a[1].localeCompare(b[1]));
 }
+// the pasted dealer sheet: the name, then one column per product in whatever order the sheet has. The page guesses
+// each column from the heading row (if pasted) or the last order used; the Admin can change any column (1 Dec 2026).
+const pasteCols = {};   // depot -> [product key or "" (left out)] per figure column
+function headKey(h){
+  const u = normU(h); if (!u || /^(TOTAL|TOT|GRANDTOTAL|NET|BALANCE|SNO|SR|SRNO)$/.test(u)) return "";
+  const p = PRODS.find(x => normU(x.name) === u || normU(x.label || "") === u || normU(x.key) === u); if (p) return p.key;
+  if (/^(SS|SUPERSTRONG|STRONG|ADSTAR)$/.test(u)) return (PRODS.find(x => x.key === "SS") || {}).key || guessKey(h);
+  if (/^(WS|WSS|WSP|PROTECT|WEATHERPROTECT)$/.test(u)) return (PRODS.find(x => x.key === "WSS") || {}).key || guessKey(h);
+  if (/^(FS43|FASTSET43|OPC43FS|OPC43FASTSET)$/.test(u)) return guessKey("OPC 43 FAST SET");
+  if (/^(FS53|FASTSET53)$/.test(u)) return guessKey("OPC 53");
+  return guessKey(h);
+}
 function readPaste(){
-  const txt = $("#s-paste").value, msg = $("#s-readMsg"), N = PRODS.length, rows = [];
+  const txt = $("#s-paste").value, msg = $("#s-readMsg"), lines = [];
+  let head = null;
   for (const line of txt.split(/\r?\n/)) {
     if (!line.trim()) continue;
-    const parts = line.split("\t").map(s => s.trim());
-    const name = parts[0]; const nums = parts.slice(1).filter(s => s !== "").map(s => Number(String(s).replace(/,/g, "")));
-    if (!name || /^(DEALER|NAME|PARTY)\b/i.test(name) || nums.some(isNaN)) continue;
-    const vals = {}; PRODS.forEach((p, i) => { const v = nums[i]; if (v) vals[p.key] = Math.round(v); });
-    rows.push({ name, vals, n: nums.length });
+    const parts = line.split("\t").map(x => x.trim()), name = parts[0], cells = parts.slice(1);
+    // an empty cell is 0: the columns must keep their places
+    const nums = cells.map(x => x === "" || x === "-" ? 0 : Number(String(x).replace(/,/g, "").replace(/^\((.*)\)$/, "-$1")));
+    if (nums.some(isNaN)) { if (!lines.length && !head) head = cells; continue; }
+    if (!name) continue;
+    lines.push({ name, nums });
   }
-  if (!rows.length) { msg.textContent = "No dealer rows found."; return; }
-  const odd = rows.filter(r => r.n !== N && r.n !== N + 1 && r.n !== 0);
-  const opts = dealerOptions();
+  if (!lines.length) { msg.textContent = "No dealer rows found."; return; }
+  const width = Math.max(...lines.map(l => l.nums.length));
+  // which product each column is: from the heading row, else the order used last time, else the products' order
+  let map;
+  if (head) map = Array.from({ length: width }, (_, i) => headKey(head[i] || ""));
+  else if (Array.isArray(setup.pasteCols) && setup.pasteCols.length) map = Array.from({ length: width }, (_, i) => setup.pasteCols[i] != null ? setup.pasteCols[i] : "");
+  else map = Array.from({ length: width }, (_, i) => (PRODS[i] || {}).key || "");
+  map = map.map(k => PRODS.some(p => p.key === k) ? k : "");
+  pasteCols[pasteDep] = map;
+  const opts = dealerOptions(), rows = lines.map(l => ({ name: l.name, nums: l.nums }));
   for (const r of rows) { const n = normName(r.name); const hit = opts.find(([id, lab]) => normName(lab.split(" · ")[0]) === n); r.id = hit ? hit[0] : "N-" + n; r.auto = !!hit; }
-  pasted[pasteDep] = rows;
-  msg.textContent = rows.length + " rows read for " + DLAB[pasteDep] + "." + (odd.length ? " " + odd.length + " rows have a different number of figures: check them." : "");
+  pasted[pasteDep] = rows; applyCols(pasteDep);
+  msg.textContent = rows.length + " rows read for " + DLAB[pasteDep] + "." + (head ? " Columns taken from the heading row: check them below." : " Check which product each column is, below.");
   renderSetup();
+}
+function applyCols(g){
+  const map = pasteCols[g] || [];
+  for (const r of pasted[g] || []) { r.vals = {}; r.nums.forEach((v, i) => { const k = map[i]; if (k && v) r.vals[k] = (r.vals[k] || 0) + Math.round(v); }); }
+}
+function colsProblem(g){
+  const map = (pasteCols[g] || []).filter(Boolean), dup = map.find((k, i) => map.indexOf(k) !== i);
+  if (dup) return "Two columns are set to " + pname(dup) + ". Each product can be in one column only.";
+  if (!map.length) return "No column is set to a product.";
+  return "";
+}
+function renderCols(box){
+  const g = pasteDep, map = pasteCols[g], rows = pasted[g]; if (!map || !rows) return;
+  const wrap = el("div", "colmap");
+  wrap.append(el("div", "lbl", "Which product is each column? (in the order of your sheet)"));
+  const grid = el("div", "colgrid");
+  map.forEach((k, i) => {
+    const lab = el("label", "colpick"), sel = el("select"), first = rows.find(r => r.nums[i]) || rows[0];
+    lab.append(el("span", "k", "Column " + (i + 1)));
+    const o0 = el("option", "", "Leave out (total or other)"); o0.value = ""; sel.append(o0);
+    for (const p of PRODS) { const o = el("option", "", p.name); o.value = p.key; sel.append(o); }
+    sel.value = k; sel.setAttribute("aria-label", "Product in column " + (i + 1));
+    sel.addEventListener("change", () => { pasteCols[g][i] = sel.value; applyCols(g); renderSetup(); });
+    lab.append(sel, el("small", "", "e.g. " + first.name.slice(0, 18) + ": " + signed(first.nums[i] || 0)));
+    grid.append(lab);
+  });
+  wrap.append(grid);
+  const prob = colsProblem(g); if (prob) wrap.append(el("p", "err", prob));
+  box.append(wrap);
 }
 function renderPasted(){
   const box = $("#s-rows"); box.replaceChildren(); const rows = pasted[pasteDep];
-  $("#s-save").disabled = !DEPK.some(g => pasted[g]);
+  $("#s-save").disabled = !DEPK.some(g => pasted[g]) || DEPK.some(g => pasted[g] && colsProblem(g));
   if (!rows) return;
   const opts = dealerOptions();
+  renderCols(box);
   const tot = {}; rows.forEach(r => addTo(tot, r.vals));
   box.append(el("p", "hint", DLAB[pasteDep] + ": " + rows.length + " dealers · total " + PRODS.filter(p => tot[p.key]).map(p => (p.label || p.name) + " " + signed(tot[p.key])).join(", ")));
   const list = el("div", "links");
@@ -1698,7 +1763,8 @@ async function saveStart(){
   try {
     const b = writeBatch(fdb);
     b.set(doc(fdb, "bookOpening", date), { date, dealers, names, by: me, at: new Date().toISOString() });
-    b.set(doc(fdb, "bookConfig", "setup"), { ...setup, start: date, startBy: me, startAt: new Date().toISOString() });
+    const lastCols = pasteCols[DEPK.filter(g => pasted[g]).pop()] || setup.pasteCols || [];
+    b.set(doc(fdb, "bookConfig", "setup"), { ...setup, start: date, startBy: me, startAt: new Date().toISOString(), pasteCols: lastCols });
     await b.commit();
     pasted = { TPN: null, HAR: null, DOI: null }; $("#s-paste").value = ""; msg.textContent = ""; btn.disabled = false;
     toast("The book starts on " + dmy(date)); await loadSettings(); await refresh();
@@ -1885,7 +1951,7 @@ $("#d-dep").addEventListener("click", e => { const b = e.target.closest("button"
 $("#d-search").addEventListener("input", () => { const s = days.get($("#d-date").value); if (s && s.dealers) renderDealers(s); });
 $("#r-dayBtn").addEventListener("click", downloadDay);
 $("#r-monthBtn").addEventListener("click", downloadMonth);
-$("#a-dep").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; for (const x of $("#a-dep").children) x.setAttribute("aria-pressed", String(x === b)); renderAuditGrid(); });
+$("#a-depSel").addEventListener("change", renderAuditGrid);
 $("#a-date").addEventListener("change", renderAuditGrid);
 $("#auditForm").addEventListener("submit", onAudit);
 $("#adjForm").addEventListener("submit", onAdjust);
