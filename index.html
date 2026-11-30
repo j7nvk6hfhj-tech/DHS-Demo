@@ -578,14 +578,14 @@ td.okc{color:var(--done);font-weight:600}
     <div class="kpis compact bk" id="briefPend"></div>
     <div class="head"><h3>Stock by depot</h3><button class="btn sm" id="briefStockBtn" type="button">Bring up to date</button></div>
     <p class="hint" id="briefStockNote"></p>
-    <div class="tscroll"><table><thead><tr><th>Depot</th><th class="num">SAP stock</th><th class="num">Physical stock</th><th class="num">Pending orders</th><th>Last SAP report</th></tr></thead><tbody id="briefStock"></tbody></table></div>
+    <div class="tscroll"><table><thead><tr><th>Depot</th><th class="num">SAP stock</th><th class="num">Godown stock</th><th class="num">Pending orders</th><th>Last SAP stock</th></tr></thead><tbody id="briefStock"></tbody></table></div>
     <h3>This month's checks</h3>
     <div id="briefChecks" class="bchecks"></div>
   </section>
 
   <!-- STOCK: the depot stock ledger (stock.html), for the Admin and the people on its access list -->
   <section class="view" id="v-stock" hidden>
-    <iframe id="stockFrame" class="stockframe" title="Depot stock ledger"></iframe>
+    <iframe id="stockFrame" class="stockframe" title="Daily stock book"></iframe>
   </section>
   <!-- SETTINGS: Dealers | Vehicles | Team -->
   <div class="topview" id="t-settings" hidden>

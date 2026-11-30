@@ -1,0 +1,1907 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<script>if (window.top !== window.self) document.documentElement.classList.add("embedded");</script>
+<title>DHS Stock Book</title>
+<script src="hindi.js" defer></script>
+<link rel="icon" href="icons/logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+/* Layout: the DHS dispatch-desk look. A brand bar, a sticky tab strip, then one view per tab:
+   a heading with one line of help, and the work grouped into white cards on a grey desk.
+   Spacing on a 4px grid; Barlow Condensed for headings and figures, Barlow for everything else. */
+:root {
+  --bg: #eceff1; --panel: #ffffff; --head: #f5f7f8; --ink: #1b2227; --muted: #5b6770; --line: #d3d9dd;
+  --accent: #e9a514; --on-accent: #1b1400; --accent-ink: #6b4a00; --accent-soft: #fbefd2;
+  --bad: #b8431b; --bad-soft: #fbe6dd; --ok: #2b7a4b; --ok-soft: #dcefe3; --warn: #6b4a00; --warn-soft: #fbefd2;
+  --blue: #1f4f8a; --blue-soft: #e4ecf7; --void: #7b858c; --void-soft: #e7eaec;
+  --sec: #e4ecf7;
+  --f-display: "Barlow Condensed", "Arial Narrow", Arial, sans-serif;
+  --f-body: "Barlow", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px;
+  --t-xs: .75rem; --t-sm: .86rem; --t-md: .95rem; --t-lg: 1.2rem; --t-xl: 1.75rem;
+  --r: 8px; --r-lg: 10px; --ctl-h: 42px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #13171a; --panel: #1b2125; --head: #20272c; --ink: #e5e9eb; --muted: #9ba6ad; --line: #2f383e;
+    --accent: #f0b429; --accent-ink: #f6cf74; --accent-soft: #3a2f12;
+    --bad: #f08a62; --bad-soft: #3d2219; --ok: #6cc590; --ok-soft: #17321f; --warn: #f6cf74; --warn-soft: #3a2f12;
+    --blue: #8fb6ea; --blue-soft: #17263a; --void: #8d979e; --void-soft: #262d32; --sec: #17263a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #13171a; --panel: #1b2125; --head: #20272c; --ink: #e5e9eb; --muted: #9ba6ad; --line: #2f383e;
+  --accent: #f0b429; --accent-ink: #f6cf74; --accent-soft: #3a2f12;
+  --bad: #f08a62; --bad-soft: #3d2219; --ok: #6cc590; --ok-soft: #17321f; --warn: #f6cf74; --warn-soft: #3a2f12;
+  --blue: #8fb6ea; --blue-soft: #17263a; --void: #8d979e; --void-soft: #262d32; --sec: #17263a;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.45; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--panel); }
+.wrap { max-width: 74rem; margin-inline: auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1, h2, h3 { font-family: var(--f-display); margin: 0; text-wrap: balance; }
+h1 { font-size: 22px; font-weight: 700; letter-spacing: .02em; line-height: 1; }
+h2 { font-size: 26px; font-weight: 600; letter-spacing: .01em; line-height: 1.1; }
+h3 { font-size: 19px; font-weight: 600; letter-spacing: .02em; line-height: 1.15; }
+.sub { color: var(--muted); font-size: var(--t-sm); margin: 2px 0 0; max-width: 68ch; }
+.sub b { color: var(--ink); font-weight: 600; }
+.hint { font-size: var(--t-sm); color: var(--muted); margin: 0; }
+.lbl, .field > label { font-family: var(--f-body); font-size: 11.5px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.neg { color: var(--bad); }
+.pos { color: var(--ok); }
+.zero { color: var(--muted); }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* brand bar and tabs */
+header.top { background: var(--panel); }
+.bar { display: flex; align-items: center; gap: var(--s3); padding-block: 10px 6px; }
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.logo { width: 44px; height: 44px; flex: none; display: block; }
+.brand small { display: block; color: var(--muted); font-size: 12px; letter-spacing: .04em; margin-top: 3px; }
+nav.tabs { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 6; background: var(--panel); border-bottom: 1px solid var(--line); }
+.tabrow { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s1); }
+.tabs button { appearance: none; border: 0; background: none; color: var(--muted); font: 600 15px/1.15 var(--f-body); padding: 10px var(--s2) 9px; border-bottom: 3px solid transparent; cursor: pointer; text-wrap: balance; min-height: 46px; }
+.tabs button:hover { color: var(--ink); }
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+@media (min-width: 760px) { .tabrow { display: flex; gap: var(--s1); } .tabs button { padding-inline: 14px; white-space: nowrap; } }
+
+main.wrap { display: grid; gap: var(--s4); padding-block: var(--s4) 64px; }
+main.wrap > * { min-width: 0; }
+section.view { display: grid; gap: 14px; min-width: 0; }
+section.view > * { min-width: 0; }
+.head { display: flex; justify-content: space-between; align-items: flex-end; gap: var(--s3); flex-wrap: wrap; }
+.head > :first-child { flex: 1 1 18rem; min-width: 0; }
+.head .asof { flex: 0 1 12rem; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); padding: var(--s4); display: grid; gap: var(--s3); min-width: 0; }
+.panel > * { min-width: 0; }
+.phead { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s3); align-items: flex-end; justify-content: space-between; }
+.phead > :first-child { flex: 1 1 14rem; min-width: 0; }
+.row { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: end; }
+.field { display: grid; gap: 6px; min-width: 0; flex: 1 1 12rem; align-content: start; }
+.actions { display: flex; gap: var(--s2); align-items: center; flex-wrap: wrap; }
+.check { display: inline-flex; gap: var(--s2); align-items: center; font-size: var(--t-sm); color: var(--muted); justify-self: start; }
+
+/* inputs */
+input, select, textarea { font: inherit; font-size: var(--t-md); color: var(--ink); background: var(--head); border: 1px solid var(--line); border-radius: var(--r); width: 100%; min-width: 0; margin: 0; }
+input, select { height: var(--ctl-h); padding: 0 11px; }
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+input[type="number"] { font-variant-numeric: tabular-nums; text-align: right; }
+input[type="checkbox"] { width: 18px; height: 18px; padding: 0; accent-color: var(--accent); }
+input:not([type="checkbox"]), select { -webkit-appearance: none; appearance: none; }
+input[type="search"]::-webkit-search-decoration { -webkit-appearance: none; }
+input:disabled { opacity: .6; cursor: not-allowed; }
+select { background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%; background-size: 5px 5px; background-repeat: no-repeat; padding-right: 36px; }
+textarea { padding: var(--s2) 11px; font-size: var(--t-sm); min-height: 8rem; resize: vertical; }
+
+/* date fields: on touch screens the visible box is ours (dd.mm.yyyy, left-aligned like every field);
+   the phone's own date input sits invisibly on top so a tap still opens its picker */
+.datebox { position: relative; height: var(--ctl-h); min-width: 0; }
+.datebox input[type="date"] { width: 100%; height: 100%; }
+.dateshow { display: none; }
+@media (pointer: coarse) {
+  input:not([type="checkbox"]), select, textarea { font-size: 16px; } /* 16px stops iPhone zooming in on tap */
+  .dateshow { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); height: 100%; padding: 0 11px; border: 1px solid var(--line); border-radius: var(--r); background: var(--head); color: var(--ink); font-size: 16px; font-variant-numeric: tabular-nums; pointer-events: none; }
+  .dateshow.is-blank .dv { color: var(--muted); }
+  .dateshow svg { width: 18px; height: 18px; flex: none; color: var(--muted); }
+  .datebox input[type="date"] { position: absolute; inset: 0; opacity: 0; z-index: 1; }
+  .datebox:focus-within .dateshow { outline: 2px solid var(--accent); outline-offset: 1px; }
+}
+
+/* segmented controls: a tray of equal buttons, the chosen one dark */
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--panel); width: 100%; }
+.seg button { appearance: none; border: 0; background: none; color: var(--muted); font: 600 14px/1.15 var(--f-body); min-height: 32px; padding: 4px 10px; border-radius: 7px; cursor: pointer; white-space: normal; text-wrap: balance; overflow-wrap: normal; }
+.seg button:hover { color: var(--ink); background: var(--head); }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--panel); }
+.seg .sh { display: none; }
+.seg.compact { width: auto; display: inline-grid; }
+.seg.compact button { min-height: 22px; padding: 2px 12px; font-size: 13px; }
+/* each button group adapts to its own width, not the screen's */
+.field:has(> .seg) { container-type: inline-size; }
+@container (max-width: 26rem) { .seg .lg { display: none; } .seg .sh { display: inline; } }
+@container (max-width: 22rem) { .seg button { padding-inline: 4px; font-size: 13px; } }
+@container (max-width: 34rem) { .seg.four { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* entry type: four big choice cards, 2 x 2 on phones */
+.seg.types { padding: 0; border: 0; background: none; gap: var(--s2); grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 1fr; }
+@media (max-width: 640px) { .seg.types { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 380px) { .seg.types button { padding: 8px 8px 8px 10px; } .seg.types button b { font-size: 17px; } .seg.types button small { font-size: 12px; } }
+.seg.types button { display: grid; gap: 2px; text-align: left; align-content: center; min-height: 64px; padding: 10px 12px 10px 14px; border: 1px solid var(--line); border-left: 4px solid var(--tc, var(--line)); border-radius: var(--r-lg); background: var(--panel); color: var(--ink); white-space: normal; }
+.seg.types button b { font: 700 19px/1 var(--f-display); letter-spacing: .02em; }
+.seg.types button small { font-size: 12.5px; color: var(--muted); font-weight: 500; line-height: 1.25; }
+.seg.types button:hover { background: var(--head); }
+.seg.types button[data-type="billing"] { --tc: var(--blue); --ts: var(--blue-soft); }
+.seg.types button[data-type="dispatch"] { --tc: var(--accent); --ts: var(--accent-soft); }
+.seg.types button[data-type="arrival"] { --tc: var(--ok); --ts: var(--ok-soft); }
+.seg.types button[data-type="correction"] { --tc: var(--void); --ts: var(--void-soft); }
+.seg.types button[aria-pressed="true"] { background: var(--ts); color: var(--ink); border-color: var(--tc); box-shadow: 0 0 0 1px var(--tc) inset; }
+.seg.types button[aria-pressed="true"] small { color: var(--ink); }
+
+/* quantity grids: product | two figures */
+.qty { display: grid; grid-template-columns: minmax(4.5rem, .8fr) minmax(0, 1fr) minmax(0, 1fr); border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; }
+.qty > * { border-bottom: 1px solid var(--line); padding: var(--s2); display: flex; align-items: center; min-width: 0; }
+.qty > * + * { border-left: 1px solid var(--line); }
+.qty > :nth-child(3n + 1) { border-left: 0; }
+.qty > .qh { background: var(--head); font: 600 11px var(--f-body); letter-spacing: .07em; text-transform: uppercase; color: var(--muted); justify-content: flex-end; padding-block: 9px; }
+.qty > .qh:first-child { justify-content: flex-start; }
+.qty > .qp { font-weight: 600; font-size: var(--t-sm); background: var(--head); }
+.qty > .qt { font: 700 18px var(--f-display); justify-content: flex-end; font-variant-numeric: tabular-nums; border-bottom: 0; border-top: 2px solid var(--ink); padding-inline: var(--s3); }
+.qty > .qt.first { justify-content: flex-start; background: var(--head); padding-inline: var(--s2); font-size: 15px; letter-spacing: .04em; }
+.qty input { background: var(--panel); padding-inline: var(--s2); }
+#cap-qty { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); }
+#cap-qty > .qp { line-height: 1.2; }
+.capform { container-type: inline-size; }
+@container (max-width: 20rem) {
+  #cap-qty { grid-template-columns: 1fr 1fr; }
+  #cap-qty > .qh:first-child { display: none; }
+  #cap-qty > .qh:nth-child(2) { border-left: 0; }
+  #cap-qty > .qp { grid-column: 1 / -1; border-left: 0; padding-block: var(--s1); }
+  #cap-qty > .qp + div { border-left: 0; }
+}
+.tq { grid-template-columns: minmax(0, .8fr) minmax(0, 1fr) minmax(0, 1fr); }
+.tq > .stack { flex-direction: column; align-items: stretch; gap: 2px; }
+.tq .conv { font-size: var(--t-xs); color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; min-height: 1.2em; }
+.tq > .qt { flex-direction: column; align-items: flex-end; justify-content: center; gap: 2px; }
+.tq > .qt.first { align-items: flex-start; }
+.tq > .qt small { font-family: var(--f-body); font-weight: 400; font-size: var(--t-xs); color: var(--muted); }
+
+/* buttons: amber is the one thing to press; everything else is plain */
+.btn { appearance: none; font: 600 15px var(--f-body); height: var(--ctl-h); padding: 0 18px; border-radius: var(--r); border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent); cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.btn:hover { filter: brightness(1.05); }
+.btn.ghost { background: var(--panel); color: var(--ink); border-color: var(--line); }
+.btn.ghost:hover { background: var(--head); filter: none; }
+.btn.small { height: 32px; font-size: 13.5px; padding: 0 12px; }
+.btn.danger { background: var(--bad); border-color: var(--bad); color: #fff; }
+.btn:disabled { opacity: .45; cursor: not-allowed; filter: none; }
+.err { color: var(--bad); font-size: var(--t-sm); font-weight: 500; margin: 0; }
+
+/* status boxes */
+.status { display: grid; gap: 3px; padding: var(--s3) var(--s4); border-radius: var(--r-lg); font: 700 20px/1.15 var(--f-display); letter-spacing: .02em; border: 1px solid currentColor; }
+.status.ok { background: var(--ok-soft); color: var(--ok); }
+.status.none { background: var(--panel); color: var(--muted); border-style: dashed; border-color: var(--line); }
+.status.bad { background: var(--bad-soft); color: var(--bad); }
+.status small { font: 400 var(--t-sm)/1.4 var(--f-body); color: var(--ink); letter-spacing: 0; }
+.saved-note { font-size: var(--t-sm); color: var(--ok); font-weight: 500; margin: 0; }
+
+/* count cards (DHS KPI style) */
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); }
+.tile { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 10px 12px; display: grid; gap: 1px; align-content: start; min-width: 0; }
+.tile .v { font: 700 28px/1.1 var(--f-display); font-variant-numeric: tabular-nums; margin-top: 2px; }
+.tile .u, .tile .m { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.tile .u { font-weight: 600; letter-spacing: .05em; text-transform: uppercase; font-size: 11px; }
+
+/* register-style sheets (kept in the depot's own row and column order) */
+.tbl-wrap { overflow-x: auto; overflow-y: visible; min-width: 0; border: 1px solid var(--line); border-radius: var(--r-lg); overscroll-behavior-x: contain; background: var(--panel); }
+table.sheet { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: 14px; }
+table.sheet th, table.sheet td { border: 1px solid var(--line); padding: 6px 10px; text-align: right; white-space: nowrap; vertical-align: top; }
+table.sheet tr > :first-child { border-left: 0; }
+table.sheet tr > :last-child { border-right: 0; }
+table.sheet thead tr:first-child > * { border-top: 0; }
+table.sheet tbody tr:last-child > * { border-bottom: 0; }
+table.sheet thead th { position: sticky; top: 0; z-index: 2; background: var(--head); font: 600 11px var(--f-body); letter-spacing: .07em; text-transform: uppercase; color: var(--muted); padding-block: 9px; }
+table.sheet th:first-child, table.sheet td:first-child { text-align: left; position: sticky; left: 0; z-index: 1; background: var(--panel); }
+table.sheet thead th:first-child { z-index: 3; background: var(--head); }
+table.sheet td.lab { font-weight: 600; font-size: 12px; letter-spacing: .04em; }
+table.sheet tr.sec th { background: var(--sec); font: 600 12px var(--f-body); letter-spacing: .07em; color: var(--ink); padding-block: 8px; text-transform: uppercase; }
+table.sheet tr.sec th:first-child { background: var(--sec); }
+table.sheet tr.diff td { font-weight: 700; }
+table.sheet tr.comb td, table.sheet tr.comb td:first-child { font-weight: 700; background: var(--head); }
+table.sheet tr.tot td, table.sheet tr.tot td:first-child { font-weight: 700; border-top: 2px solid var(--ink); background: var(--head); }
+table.sheet td.flag { background: var(--bad-soft); color: var(--bad); }
+table.sheet tr.gap td:first-child { background: var(--bad-soft); color: var(--bad); }
+table.sheet tr.spacer td { border-left: 0; border-right: 0; padding: 0; height: var(--s2); background: var(--bg); }
+table.sheet .b { display: block; }
+table.sheet .m { display: block; font-size: 11.5px; color: var(--muted); font-weight: 400; }
+table.sheet .sh { display: none; }
+table.dsheet td:nth-child(1), table.dsheet th:nth-child(1) { width: 5.5rem; min-width: 5.5rem; }
+table.dsheet td:nth-child(2), table.dsheet th:nth-child(2) { text-align: left; position: sticky; left: 5.5rem; z-index: 1; background: var(--panel); }
+table.dsheet thead th:nth-child(2) { z-index: 3; background: var(--head); }
+table.dsheet tr.tot td:nth-child(2) { background: var(--head); }
+/* one header that sticks under the tabs and slides sideways with the sheet */
+#d-sheetwrap { display: grid; min-width: 0; }
+.fhead { position: sticky; top: calc(env(safe-area-inset-top, 0px) + var(--tabs-h, 47px)); z-index: 4; overflow: hidden; border: 1px solid var(--line); border-bottom: 0; border-radius: var(--r-lg) var(--r-lg) 0 0; background: var(--head); min-width: 0; }
+.fhead table { table-layout: fixed; width: auto; }
+.fhead table.sheet thead th { position: static; border-bottom: 0; }
+.fhead table.sheet thead th:first-child, .fhead table.dsheet thead th:nth-child(2) { position: sticky; }
+#d-scroll { border-top: 1px solid var(--line); border-radius: 0 0 var(--r-lg) var(--r-lg); }
+table.ghosthead thead tr { visibility: collapse; }
+/* opening balance history */
+table.hist td, table.hist th { text-align: center; vertical-align: middle; }
+table.hist td:first-child, table.hist th:first-child { text-align: left; }
+table.hist { table-layout: fixed; }
+#t-hist th:first-child, #t-hist td:first-child { width: 8rem; }
+table.hist button { font: 600 12px var(--f-body); border: 0; border-radius: 99px; padding: 3px 10px; min-width: 2.75rem; cursor: pointer; white-space: nowrap; }
+table.hist button.ok { color: var(--ok); background: var(--ok-soft); }
+table.hist button.bad { color: var(--bad); background: var(--bad-soft); }
+table.hist button.none { color: var(--muted); background: var(--void-soft); }
+table.hist .sh { display: none; }
+table.hist tr.sel td, table.hist tr.sel td:first-child { background: var(--accent-soft); }
+
+@media (max-width: 600px) {
+  .field { flex-basis: 100%; }
+  h2 { font-size: 24px; }
+  table.dsheet td:nth-child(1), table.dsheet th:nth-child(1) { display: none; }
+  table.dsheet td:nth-child(2), table.dsheet th:nth-child(2) { left: 0; }
+  table.sheet th, table.sheet td { padding: 5px 6px; }
+  table.sheet { font-size: 13px; }
+  table.sheet .lg { display: none; }
+  table.sheet .sh { display: inline; }
+  /* narrow, wrapping label column so numbers get the screen */
+  table.sheet td:first-child, table.sheet th:first-child,
+  table.dsheet td:nth-child(2), table.dsheet th:nth-child(2) {
+    white-space: normal; width: 6.4rem; min-width: 6.4rem; max-width: 6.4rem;
+    overflow-wrap: break-word; hyphens: auto; line-height: 1.2; font-size: 11.5px;
+    box-shadow: 1px 0 0 var(--line);
+  }
+  .tile { padding: var(--s2) 10px; }
+  .tile .v { font-size: 22px; }
+  table.hist .lg { display: none; } table.hist .sh { display: inline; }
+  #t-hist th:first-child, #t-hist td:first-child { width: 4.9rem; min-width: 4.9rem; max-width: 4.9rem; }
+  #t-hist td, #t-hist th { padding-inline: 4px; }
+  .tabs button { font-size: 13.5px; padding-inline: 2px; }
+  .seg.types button { min-height: 58px; }
+}
+@media (max-width: 359px) {
+  .tabrow { gap: 2px; }
+  .tabs button { font-size: 12.5px; padding-inline: 1px; }
+}
+
+/* depots and capacity */
+.caps { display: grid; grid-template-columns: 1fr; gap: var(--s2); }
+@media (min-width: 900px) { .caps { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.cap { border: 1px solid var(--line); border-radius: var(--r-lg); padding: var(--s3); display: grid; gap: var(--s2); align-content: start; background: var(--head); min-width: 0; }
+.cap-top { display: flex; justify-content: space-between; align-items: center; gap: var(--s2); }
+.cap-name { font: 600 18px var(--f-display); letter-spacing: .03em; }
+.pill { font: 600 11.5px var(--f-body); letter-spacing: .02em; padding: 2px 9px; border-radius: 99px; white-space: nowrap; }
+.pill.ok { color: var(--ok); background: var(--ok-soft); }
+.pill.warn { color: var(--accent-ink); background: var(--accent-soft); }
+.pill.bad { color: var(--bad); background: var(--bad-soft); }
+.pill.none { color: var(--muted); background: var(--void-soft); }
+.cap-fig { font: 700 28px/1.1 var(--f-display); font-variant-numeric: tabular-nums; }
+.cap-fig small { font: 400 var(--t-sm) var(--f-body); color: var(--muted); }
+.capbar { position: relative; height: 8px; border-radius: 99px; background: var(--void-soft); overflow: hidden; }
+.capbar .fill { position: absolute; inset: 0 auto 0 0; border-radius: 99px; background: var(--ok); }
+.capbar .fill.warn { background: var(--accent); }
+.capbar .fill.bad { background: var(--bad); }
+.capbar .mark { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--ink); opacity: .4; }
+.cap-rows { display: grid; grid-template-columns: 1fr auto; gap: 2px var(--s3); font-size: var(--t-sm); font-variant-numeric: tabular-nums; margin: 0; }
+.cap-rows dt { color: var(--muted); margin: 0; }
+.cap-rows dd { margin: 0; text-align: right; font-weight: 500; }
+.cap-rows dd small { display: block; font-size: var(--t-xs); color: var(--muted); font-weight: 400; }
+.cap-rows dt, .cap-rows dd { padding-block: 2px; }
+.capform { border: 1px dashed var(--line); border-radius: var(--r-lg); padding: var(--s3); display: grid; gap: var(--s3); background: var(--head); }
+.capalert { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s3); padding: var(--s2) var(--s2) var(--s2) var(--s4); border-radius: var(--r-lg); border: 1px solid currentColor; font-size: var(--t-sm); }
+.capalert-txt { flex: 1 1 14rem; min-width: 0; }
+.capalert strong { font: 700 17px var(--f-display); letter-spacing: .02em; }
+.capalert.bad { color: var(--bad); background: var(--bad-soft); }
+.capalert.warn { color: var(--accent-ink); background: var(--accent-soft); }
+.capalert span { color: var(--ink); }
+.capwarn { display: grid; gap: 2px; padding: var(--s3) var(--s4); border-radius: var(--r-lg); border: 1px solid var(--bad); background: var(--bad-soft); font-size: var(--t-sm); }
+.capwarn strong { color: var(--bad); font: 700 18px var(--f-display); letter-spacing: .02em; }
+
+/* sticky action bar at the foot of a form */
+.savebar { position: sticky; bottom: calc(var(--s2) + env(safe-area-inset-bottom, 0px)); z-index: 4; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s3); padding: 10px var(--s3) 10px var(--s4); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: 0 6px 24px rgba(16, 24, 32, .14); }
+.savebar .savebar-msg { font-size: var(--t-sm); font-weight: 600; color: var(--muted); min-width: 0; flex: 1 1 12rem; }
+.savebar .savebar-msg b { color: var(--ink); }
+.savebar.dirty { background: var(--accent-soft); border-color: var(--accent); }
+.savebar.dirty .savebar-msg { color: var(--accent-ink); }
+.savebar .actions { margin-left: auto; }
+@media (prefers-reduced-motion: no-preference) { .savebar.nudge { animation: nudge .45s ease-out; } @keyframes nudge { 0%, 100% { transform: none; } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } } }
+.startbox { border-style: dashed; }
+#t-start-btn { white-space: normal; height: auto; min-height: var(--ctl-h); padding-block: var(--s2); text-align: left; line-height: 1.2; }
+.okbox { display: grid; gap: 2px; padding: var(--s3); border-radius: var(--r-lg); border: 1px solid var(--accent); background: var(--accent-soft); font-size: var(--t-sm); }
+.okbox strong { color: var(--accent-ink); font: 700 18px var(--f-display); letter-spacing: .02em; }
+
+/* opening dealer balances */
+.odealers { display: grid; gap: var(--s2); }
+.ocard { border: 1px solid var(--line); border-radius: var(--r-lg); padding: var(--s2) var(--s3); display: grid; gap: var(--s2); background: var(--panel); }
+.ocard.open { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.ocard-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s3); align-items: center; }
+.ocard-meta { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--s1) var(--s3); }
+.ocard-meta .ocard-tot { margin-left: auto; white-space: nowrap; }
+.ocard-name { font: 600 17px var(--f-display); letter-spacing: .03em; overflow-wrap: break-word; min-width: 0; }
+.ocard-name.blank { color: var(--muted); }
+.ocard-sum { font-size: var(--t-xs); color: var(--muted); font-variant-numeric: tabular-nums; min-width: 0; flex: 1 1 12rem; }
+.ocard-edit { display: grid; gap: var(--s2); padding-top: var(--s2); border-top: 1px solid var(--line); }
+.ocard-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s2); align-items: center; }
+.ocard-top input { font-weight: 600; text-transform: uppercase; }
+.ogrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); }
+@media (min-width: 900px) { .ogrid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.ogrid label { display: grid; gap: 2px; min-width: 0; }
+.ogrid .k { font: 600 11px var(--f-body); letter-spacing: .07em; color: var(--muted); text-transform: uppercase; }
+.ogrid input { padding-inline: var(--s2); }
+.ogrid small, .ocard-tot { font-size: var(--t-xs); color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; min-height: 1.2em; }
+.ocard-tot b { color: var(--ink); font-size: var(--t-sm); }
+details.paste { border: 1px dashed var(--line); border-radius: var(--r-lg); padding: var(--s3); background: var(--head); }
+details.paste summary { cursor: pointer; font: 600 17px var(--f-display); letter-spacing: .02em; }
+details.paste > * + * { margin-top: var(--s2); }
+details.paste textarea { background: var(--panel); }
+
+/* dealer sheet, list view */
+.dlist { display: grid; gap: var(--s2); }
+.dcard { border: 1px solid var(--line); border-radius: var(--r-lg); padding: var(--s3); display: grid; gap: var(--s2); background: var(--panel); }
+.dcard-top { display: flex; justify-content: space-between; gap: var(--s3); align-items: baseline; }
+.dcard-name { font: 600 17px var(--f-display); letter-spacing: .03em; min-width: 0; overflow-wrap: break-word; }
+.dcard-tot { text-align: right; font: 700 18px var(--f-display); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dcard-tot small, .dcard-grid small { display: block; font: 400 var(--t-xs) var(--f-body); color: var(--muted); }
+.dcard-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); font-variant-numeric: tabular-nums; font-size: var(--t-sm); }
+.dcard-grid > div { background: var(--head); border-radius: var(--r); padding: var(--s1) var(--s2); }
+.dcard-grid .k { font: 600 11px var(--f-body); letter-spacing: .07em; color: var(--muted); display: block; }
+.dcard.tot { border: 2px solid var(--ink); background: var(--head); }
+.dcard.tot .dcard-grid > div { background: var(--panel); }
+
+/* Get Report: entry cards */
+.log { display: grid; gap: var(--s2); }
+.entry { border: 1px solid var(--line); border-left: 4px solid var(--tc, var(--line)); border-radius: var(--r-lg); padding: var(--s3); display: grid; gap: var(--s2); background: var(--panel); }
+.entry:has(.chip.billing) { --tc: var(--blue); } .entry:has(.chip.dispatch) { --tc: var(--accent); } .entry:has(.chip.arrival) { --tc: var(--ok); } .entry:has(.chip.correction) { --tc: var(--void); }
+.entry-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s2); align-items: center; }
+.entry-who { display: flex; gap: var(--s2); align-items: center; flex-wrap: wrap; min-width: 0; font: 600 17px var(--f-display); letter-spacing: .02em; }
+.chip { font: 600 11.5px var(--f-body); letter-spacing: .03em; padding: 2px 9px; border-radius: 99px; }
+.chip.billing { color: var(--blue); background: var(--blue-soft); } .chip.dispatch { color: var(--accent-ink); background: var(--accent-soft); } .chip.arrival { color: var(--ok); background: var(--ok-soft); } .chip.correction { color: var(--void); background: var(--void-soft); }
+.entry .tbl-wrap { border-radius: var(--r); }
+.entry-meta { font-size: var(--t-xs); color: var(--muted); }
+.confirm { display: flex; gap: var(--s2); align-items: center; font-size: var(--t-sm); flex-wrap: wrap; justify-content: flex-end; grid-column: 1 / -1; }
+
+.empty { border: 1px dashed var(--line); border-radius: var(--r-lg); color: var(--muted); font-size: var(--t-sm); padding: 22px; text-align: center; background: var(--panel); }
+.banner { padding: 10px var(--s4); border-radius: var(--r-lg); background: var(--accent-soft); color: var(--ink); font-size: var(--t-sm); border: 1px solid var(--accent); display: flex; flex-wrap: wrap; gap: var(--s2) var(--s3); align-items: center; }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: var(--r); font-weight: 600; font-size: var(--t-sm); z-index: 30; max-width: calc(100% - 32px); box-shadow: 0 8px 24px rgba(0,0,0,.2); }
+pre.wa { white-space: pre-wrap; font-size: var(--t-xs); background: var(--head); border: 1px solid var(--line); border-radius: var(--r-lg); padding: var(--s3); margin: 0; max-height: 18rem; overflow: auto; }
+@media (prefers-reduced-motion: no-preference) { .toast { animation: rise .18s ease-out; } @keyframes rise { from { opacity: 0; transform: translate(-50%, 8px); } } }
+
+/* an older date (or last month while it loads) shows a box instead of the sheets */
+section.view.is-older > :not(.head):not(.olderbox):not(.keep) { display: none !important; }
+#view-tally.is-older #t-formcard > :not(:first-child) { display: none !important; }   /* only the date picker */
+.olderbox { border-style: dashed; }
+.olderbox h3 { margin: 0; }
+.olderbox .actions { flex-wrap: wrap; }
+.olderbox .btn { white-space: normal; max-width: 100%; text-align: left; min-width: 0; height: auto; min-height: var(--ctl-h); padding: 8px 18px; line-height: 1.3; }
+
+/* added for the dashboard site: the gate, the header links and the Admin's access list */
+[hidden] { display: none !important; }
+body { margin: 0; }
+.bar .who { margin-left: auto; display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; justify-content: flex-end; font-size: var(--t-sm); color: var(--muted); min-width: 0; }
+.bar .who #whoName { font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.bar .who a.btn { text-decoration: none; }
+@media (max-width: 600px) { .bar .who #whoName { display: none; } }
+.gate { min-height: 70vh; display: grid; place-content: center; text-align: center; gap: var(--s2); padding: var(--s5); }
+.gate h2 { font-size: 24px; }
+.gate a { justify-self: center; text-decoration: none; }
+.acclist { display: grid; gap: var(--s2); }
+.accrow { display: flex; gap: var(--s3); align-items: flex-start; padding: var(--s2) var(--s3); border: 1px solid var(--line); border-radius: var(--r); background: var(--head); cursor: pointer; }
+.accrow input { margin-top: 3px; flex: none; }
+.accrow span { display: grid; min-width: 0; }
+.accrow small { color: var(--muted); font-size: var(--t-xs); overflow-wrap: anywhere; }
+/* opened inside the dashboard as its Stock heading: no title bar of its own (the dashboard's is right above);
+   the Admin's Access button sits quietly at the foot of the ledger */
+.embedded header.top { display: none !important; }
+.accfoot { display: flex; justify-content: flex-end; padding: var(--s2) var(--s4) var(--s5); }
+.embedded .gate { min-height: 55vh; }
+/* 16 Nov 2026: dashboard dispatches, dealer names, orders vs ledger, corrections and deleted entries */
+.chip.order { color: var(--muted); background: var(--void-soft); }
+.entry.fromorder .entry-who > span:first-child::after { content: ""; }
+.banner.unl { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s3); align-items: center; }
+.links { display: grid; gap: var(--s2); }
+.linkrow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: var(--s2) var(--s3); align-items: center; padding: var(--s2) 0; border-top: 1px solid var(--line); }
+.linkrow .nm { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.linkrow .nm small { color: var(--muted); font-size: var(--t-sm); }
+.linkrow .pick { display: grid; gap: 4px; min-width: 0; }
+.linkrow select { width: 100%; min-width: 0; }
+.linkrow .sug { justify-self: start; }
+@media (max-width: 560px) { .linkrow { grid-template-columns: minmax(0, 1fr); } }
+#x-table td.gap, #l-admbox td.gap { color: var(--bad); font-weight: 700; }
+#l-admbox td { white-space: normal; }
+/* 30 Nov 2026: the Daily Stock Book */
+.tabrow { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.stack { display: grid; gap: var(--s2); min-width: 0; }
+.stack:empty { display: none; }
+.filebtn { position: relative; display: inline-flex; max-width: 100%; }
+.filebtn input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; font-size: 0; }
+.filebtn input:focus-visible + .btn { outline: 2px solid var(--accent); outline-offset: 2px; }
+.filebtn .btn { pointer-events: none; }
+.dayctl { display: flex; gap: var(--s3); align-items: end; flex-wrap: wrap; }
+.dayctl .field { flex: 0 1 12rem; }
+.hint.strong { color: var(--ink); font-weight: 600; }
+.okbox ul.chg, ul.chg { margin: var(--s1) 0 0; padding-left: 1.1rem; display: grid; gap: 2px; font-size: var(--t-sm); }
+.chgbox { border: 1px solid var(--line); border-radius: var(--r); padding: var(--s2) var(--s3); background: var(--head); }
+.chgbox summary { cursor: pointer; font-weight: 600; font-size: var(--t-sm); }
+.progress { height: 8px; border-radius: 99px; background: var(--void-soft); overflow: hidden; }
+.progress .fill { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+/* checking the screenshot's figures */
+.vcard { border: 1px solid var(--line); border-radius: var(--r-lg); padding: var(--s3); display: grid; gap: var(--s2); background: var(--head); min-width: 0; }
+.vpart, details.vtr { display: grid; gap: 4px; }
+details.vtr summary { cursor: pointer; font: 600 11.5px var(--f-body); letter-spacing: .07em; text-transform: uppercase; color: var(--muted); padding-block: 4px; }
+details.vtr[open] > summary { margin-bottom: 4px; }
+.vrow { display: grid; grid-template-columns: minmax(6.5rem, 1fr) minmax(5rem, 8rem) 1.4rem; gap: 4px var(--s2); align-items: center; padding: 3px 6px; border-radius: var(--r); }
+.vrow .vlab { font-size: var(--t-sm); font-weight: 500; }
+.vrow input { height: 36px; text-align: right; font-variant-numeric: tabular-nums; background: var(--panel); padding-inline: 8px; }
+.vrow .vst { font-weight: 700; color: var(--ok); text-align: center; }
+.vrow.flag { background: var(--bad-soft); }
+.vrow.flag .vst { color: var(--bad); }
+.vrow.flag input { border-color: var(--bad); }
+.vrow.fixed .vst { color: var(--accent-ink); }
+.vflag { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--s2) var(--s3); align-items: center; font-size: var(--t-sm); color: var(--ink); }
+.vflag img { max-height: 54px; max-width: 100%; border: 2px solid var(--bad); border-radius: 4px; background: #fff; image-rendering: auto; }
+.vflag span { flex: 1 1 12rem; min-width: 0; }
+.spot { border: 2px solid var(--accent); border-radius: var(--r-lg); padding: var(--s3); display: grid; gap: var(--s2); background: var(--accent-soft); }
+.spot strong { font: 700 18px var(--f-display); letter-spacing: .02em; color: var(--accent-ink); }
+.spot .field { max-width: 16rem; }
+@media (min-width: 900px) { #sapOut { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; } #sapOut > :not(.vcard) { grid-column: 1 / -1; } }
+/* day sheet */
+.cap .lbl { margin-top: 2px; }
+table.sheet.mini th, table.sheet.mini td { padding: 4px 8px; font-size: 13.5px; }
+table.sheet.mini thead th { font-size: 11.5px; }
+table.sheet.mini tr.gap td { color: var(--bad); font-weight: 700; }
+.cap .tbl-wrap { background: var(--panel); }
+table.sheet.dl td:first-child { text-align: left; white-space: normal; min-width: 10rem; }
+table.sheet.dl td:first-child small.m { display: block; color: var(--muted); font-size: var(--t-xs); }
+.linkbtn { appearance: none; border: 0; background: none; padding: 0; font: 600 14px var(--f-body); color: var(--ink); text-align: left; cursor: pointer; text-decoration: underline dotted var(--muted); text-underline-offset: 3px; }
+tr.dldet td { background: var(--head); text-align: left !important; white-space: normal !important; }
+.dlgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 4px var(--s3); font-size: var(--t-sm); font-variant-numeric: tabular-nums; }
+.dlgrid > div { display: flex; gap: 6px; flex-wrap: wrap; }
+#d-dealers .tbl-wrap { max-height: 70vh; overflow-y: auto; }
+#d-dealers thead th { position: sticky; top: 0; background: var(--head); z-index: 1; }
+.photo img { max-width: 100%; border: 1px solid var(--line); border-radius: var(--r); display: block; }
+.status .btn { justify-self: start; margin-top: 4px; }
+@media (max-width: 600px) {
+  table.sheet.dl td:first-child, table.sheet.dl th:first-child { width: 8.5rem; min-width: 8.5rem; max-width: 8.5rem; }
+  .vrow { grid-template-columns: minmax(0, 1fr) 6.5rem 1.2rem; }
+}
+#d-depots { grid-template-columns: minmax(0, 1fr); }
+.cap .two { display: grid; gap: var(--s3); align-items: start; }
+@media (min-width: 860px) { .cap .two { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); } }
+table.sheet.mini .sh { display: none; }
+@media (max-width: 600px) {
+  table.sheet.mini .lg { display: none; } table.sheet.mini .sh { display: inline; }
+  #d-depots .cap { padding: var(--s2); }
+  #d-depots table.sheet.mini td:first-child, #d-depots table.sheet.mini th:first-child { width: 4.6rem; min-width: 4.6rem; max-width: 4.6rem; }
+}
+@media (max-width: 600px) {
+  /* dealers on a phone: the name across, the four figures under it */
+  table.sheet.dl, table.sheet.dl tbody { display: block; }
+  table.sheet.dl thead { display: none; }
+  table.sheet.dl tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-bottom: 1px solid var(--line); }
+  table.sheet.dl td { border: 0; padding: 4px 6px; }
+  table.sheet.dl td:first-child { grid-column: 1 / -1; width: auto; min-width: 0; max-width: none; box-shadow: none; font-size: 14px; padding-top: 8px; }
+  table.sheet.dl td.num::before { content: attr(data-l); display: block; font: 600 10px var(--f-body); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+  table.sheet.dl tr.dldet { display: block; }
+  table.sheet.dl tr.tot { border-top: 2px solid var(--ink); border-bottom: 0; }
+  #d-dealers .tbl-wrap { max-height: none; }
+}
+@media (max-width: 600px) { table.sheet.dl.only tr { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<div class="gate" id="gate"><h2 id="gateTitle">Checking access…</h2><p class="hint" id="gateText"></p><a class="btn ghost" id="gateBack" href="./" hidden>Back to the dashboard</a></div>
+<div id="app" hidden>
+<header class="top">
+  <div class="wrap bar">
+    <div class="brand">
+      <img class="logo" src="icons/logo.svg" alt="">
+      <div><h1>Daily Stock Book</h1><small>Transport Nagar · Harrawala · Doiwala</small></div>
+    </div>
+    <div class="who"><span id="whoName"></span><a class="btn ghost small" href="./">Dashboard</a></div>
+  </div>
+</header>
+<nav class="tabs" role="tablist" aria-label="Sections">
+  <div class="wrap tabrow">
+    <button role="tab" id="tab-up" data-view="up" aria-selected="true">Morning upload</button>
+    <button role="tab" id="tab-day" data-view="day" aria-selected="false">Day sheet</button>
+    <button role="tab" id="tab-rep" data-view="rep" aria-selected="false">Reports</button>
+    <button role="tab" id="tab-set" data-view="set" aria-selected="false" hidden>Setup</button>
+  </div>
+</nav>
+
+<main class="wrap">
+  <div id="banner" class="banner" hidden></div>
+
+  <!-- MORNING UPLOAD -->
+  <section id="view-up" class="view" aria-labelledby="tab-up">
+    <div class="head"><div>
+      <h2>Morning upload</h2>
+      <p class="sub">Every morning by 11:00: the sale register and the SAP stock screenshot. The day sheet works out everything else.</p>
+    </div></div>
+    <div id="upStatus" class="upstatus"></div>
+    <div class="panel" id="regPanel">
+      <div class="phead"><div><h3>1 · Sale register</h3>
+        <p class="hint">The Excel file from SAP with every invoice of the month so far. Upload it first: the stock check uses yesterday's billing.</p></div></div>
+      <label class="filebtn"><input type="file" id="regFile" accept=".xlsx,.xls" aria-label="Sale register file"><span class="btn ghost">Choose the sale register</span></label>
+      <div id="regOut" class="stack"></div>
+    </div>
+    <div class="panel" id="sapPanel">
+      <div class="phead"><div><h3>2 · SAP stock</h3>
+        <p class="hint">The stock screenshot from the central MIS, as it came (forwarded on WhatsApp is fine; not a photo of a screen). It is read on this device; the picture is kept with the day for the Admin.</p></div></div>
+      <div class="actions">
+        <label class="filebtn"><input type="file" id="sapFile" accept="image/*" aria-label="SAP stock screenshot"><span class="btn ghost">Choose the screenshot</span></label>
+        <button class="btn ghost small" id="sapType" type="button">Type the figures instead</button>
+      </div>
+      <div id="sapOut" class="stack"></div>
+    </div>
+  </section>
+
+  <!-- DAY SHEET -->
+  <section id="view-day" class="view" aria-labelledby="tab-day" hidden>
+    <div class="head">
+      <div><h2>Day sheet</h2>
+        <p class="sub">Opening and closing of each depot and each dealer for the day you pick.</p></div>
+      <div class="dayctl">
+        <div class="field"><label for="d-date" class="lbl">Date</label><input type="date" id="d-date"></div>
+        <div class="seg compact" id="d-unit" role="group" aria-label="Figures in"><button type="button" data-u="bags" aria-pressed="true">Bags</button><button type="button" data-u="mt" aria-pressed="false">MT</button></div>
+      </div>
+    </div>
+    <div id="d-status" class="stack"></div>
+    <div id="d-depots" class="caps"></div>
+    <div class="panel" id="d-dealerPanel">
+      <div class="phead"><div><h3>Dealers</h3>
+        <p class="hint">Opening + billed − dispatched = closing. Plus is advance (billed, not lifted yet); minus is pendency (lifted ahead of billing). Tap a dealer for products.</p></div></div>
+      <div class="seg" id="d-dep" role="group" aria-label="Depot"></div>
+      <input type="search" id="d-search" placeholder="Search a dealer" aria-label="Search a dealer">
+      <div id="d-dealers"></div>
+    </div>
+  </section>
+
+  <!-- REPORTS -->
+  <section id="view-rep" class="view" aria-labelledby="tab-rep" hidden>
+    <div class="head"><div><h2>Reports</h2>
+      <p class="sub">Downloads, the physical audit every 15 days, adjustments and changes in the sale register.</p></div></div>
+    <div class="panel">
+      <div class="phead"><div><h3>Download</h3><p class="hint">Excel files of a day sheet, or of a whole month by dealer.</p></div></div>
+      <div class="row">
+        <div class="field"><label class="lbl" for="r-day">Day sheet of</label><input type="date" id="r-day"></div>
+        <div class="field"><label class="lbl" for="r-month">Month by dealer</label><input type="month" id="r-month"></div>
+      </div>
+      <div class="actions"><button class="btn ghost" id="r-dayBtn" type="button">Download the day sheet</button><button class="btn ghost" id="r-monthBtn" type="button">Download the month</button></div>
+      <p class="hint" id="r-msg"></p>
+    </div>
+    <div class="panel" id="auditPanel">
+      <div class="phead"><div><h3>Physical audit</h3><p class="hint">Every 15 days per depot. Enter the bags counted that morning; the difference from the worked-out godown stock is kept with a reason, and the depot carries on from the count.</p></div></div>
+      <div id="a-due" class="stack"></div>
+      <form id="auditForm" class="stack" autocomplete="off">
+        <div class="row">
+          <div class="field"><label class="lbl" for="a-date">Counted on the morning of</label><input type="date" id="a-date" required></div>
+          <div class="field"><span class="lbl">Depot</span><div class="seg" id="a-dep" role="group" aria-label="Depot"></div></div>
+        </div>
+        <div id="a-grid" class="ogrid"></div>
+        <div class="field"><label class="lbl" for="a-reason">Reason for any difference</label><input id="a-reason" placeholder="e.g. 12 torn bags, loading shortage"></div>
+        <div class="actions"><button class="btn" type="submit" id="a-save">Save audit</button><span class="hint" id="a-msg"></span></div>
+      </form>
+      <div id="a-list"></div>
+    </div>
+    <div class="panel" id="adjPanel">
+      <div class="phead"><div><h3>Adjustments</h3><p class="hint">Only the Admin. A correction to a dealer's balance or a depot's godown stock on a day, with a reason. Everyone sees it on the day sheet.</p></div></div>
+      <form id="adjForm" class="stack" autocomplete="off" hidden>
+        <div class="row">
+          <div class="field"><label class="lbl" for="j-date">Date</label><input type="date" id="j-date" required></div>
+          <div class="field"><label class="lbl" for="j-dep">Depot</label><select id="j-dep"></select></div>
+          <div class="field"><label class="lbl" for="j-who">Adjust</label><select id="j-who"></select></div>
+        </div>
+        <div class="row">
+          <div class="field"><label class="lbl" for="j-prod">Product</label><select id="j-prod"></select></div>
+          <div class="field"><label class="lbl" for="j-bags">Bags (+ adds, − takes off)</label><input id="j-bags" type="number" step="1" inputmode="numeric" required></div>
+        </div>
+        <div class="field"><label class="lbl" for="j-reason">Reason</label><input id="j-reason" required minlength="3"></div>
+        <div class="actions"><button class="btn" type="submit">Save adjustment</button><span class="hint" id="j-msg"></span></div>
+      </form>
+      <div id="j-list"></div>
+    </div>
+    <div class="panel">
+      <div class="phead"><div><h3>Changes in the sale register</h3><p class="hint">Invoices that were added late, changed or taken off in SAP after an earlier upload. The days they belong to are worked out again by themselves.</p></div></div>
+      <div id="c-list"></div>
+    </div>
+    <div class="panel">
+      <div class="phead"><div><h3>The old ledger</h3><p class="hint">The stock ledger used until this book started stays available to look things up.</p></div></div>
+      <div class="actions"><a class="btn ghost" id="oldLedger" href="stock.html">Open the old ledger</a></div>
+    </div>
+  </section>
+
+  <!-- SETUP (Admin) -->
+  <section id="view-set" class="view" aria-labelledby="tab-set" hidden>
+    <div class="head"><div><h2>Setup</h2>
+      <p class="sub">Only the Admin. The starting day and dealer balances, how SAP's names match yours, the 11:00 reminder, capacity and who can open this page.</p></div></div>
+    <div class="panel" id="startPanel">
+      <div class="phead"><div><h3>Starting day and dealer balances</h3><p class="hint" id="s-startNote"></p></div></div>
+      <div class="row">
+        <div class="field"><label class="lbl" for="s-date">The book starts on the morning of</label><input type="date" id="s-date"></div>
+        <div class="field"><span class="lbl">Dealer sheet of</span><div class="seg" id="s-dep" role="group" aria-label="Depot"></div></div>
+      </div>
+      <p class="hint" id="s-pasteHint"></p>
+      <textarea id="s-paste" aria-label="Pasted dealer rows" placeholder="SAMPLE TRADERS	0	-100	0	0	0	0	0"></textarea>
+      <div class="actions"><button class="btn ghost" id="s-read" type="button">Read the pasted rows</button><span class="hint" id="s-readMsg"></span></div>
+      <div id="s-rows"></div>
+      <div class="actions"><button class="btn" id="s-save" type="button" disabled>Save the start and dealer balances</button><span class="hint" id="s-saveMsg"></span></div>
+    </div>
+    <div class="panel">
+      <div class="phead"><div><h3>Products</h3><p class="hint">Which of your products each SAP name is. Pre-filled with the best match; check once, and again only when a new product appears.</p></div></div>
+      <div id="m-prod" class="links"></div>
+      <div class="actions"><button class="btn" id="m-prodSave" type="button">Save products</button><span class="hint" id="m-prodMsg"></span></div>
+    </div>
+    <div class="panel">
+      <div class="phead"><div><h3>Dealers</h3><p class="hint">Which SAP dealer each dashboard name is, so dispatches and billing land on the same dealer. Names spelt the same match by themselves.</p></div></div>
+      <div id="m-deal" class="links"></div>
+      <div class="actions"><button class="btn" id="m-dealSave" type="button">Save dealers</button><span class="hint" id="m-dealMsg"></span></div>
+    </div>
+    <div class="panel">
+      <div class="phead"><div><h3>11:00 reminder</h3><p class="hint">If the morning upload isn't done by 11:00, this person gets an email and your Brief shows it.</p></div></div>
+      <div class="row"><div class="field"><label class="lbl" for="s-remind">Morning upload done by</label><select id="s-remind"></select></div>
+        <div class="field"><label class="lbl" for="s-every">Physical audit every (days)</label><input id="s-every" type="number" min="7" max="60" step="1"></div></div>
+      <div class="actions"><button class="btn" id="s-remindSave" type="button">Save</button><span class="hint" id="s-remindMsg"></span></div>
+    </div>
+    <div class="panel">
+      <div class="phead"><div><h3>Depot capacity</h3><p class="hint">What each godown can hold. The day sheet warns when the godown stock gets near it.</p></div></div>
+      <div id="cap-form" class="ogrid"></div>
+      <div class="actions"><button class="btn" id="cap-save" type="button">Save capacity</button><span class="hint" id="cap-msg"></span></div>
+    </div>
+    <div class="panel">
+      <div class="phead"><div><h3>Who can open Stock</h3><p class="hint">Only the people ticked here, and the Admin, can open this page or read its figures; the database refuses everyone else. Of those ticked, everyone except Viewers can do the morning upload and audits.</p></div></div>
+      <div class="acclist" id="accList"></div>
+    </div>
+    <div class="panel">
+      <div class="phead"><div><h3>Dispatches counted dealer-wise</h3><p class="hint">Dispatches marked on the dashboard are counted by dealer for each day. If the starting day is before this version was uploaded, count them again from the orders once.</p></div></div>
+      <div class="actions"><button class="btn ghost" id="s-recount" type="button">Count dispatches again from the orders</button><span class="hint" id="s-recountMsg"></span></div>
+    </div>
+  </section>
+</main>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+<script type="module">
+/* DHS Logistics - Daily Stock Book (daybook.html, 30 Nov 2026). The dashboard's Stock heading.
+   Every morning: the sale register (SAP's Excel of every invoice this month) and the SAP stock screenshot from the
+   central MIS. From those, the dashboard's dispatches and the starting dealer balances, it works out each day's
+   opening and closing for every depot (SAP stock and godown stock) and every dealer (billed and dispatched).
+   Nothing is typed into a running ledger and nothing is live: a day closes when the next morning's SAP stock is in.
+   The page's code is public like the rest of the site; the database rules keep the figures to the Admin and the people
+   on the Stock access list. Nothing is kept on the device (memory-only cache). */
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { initializeFirestore, memoryLocalCache, doc, collection, getDoc, getDocs, setDoc, addDoc, deleteDoc, query, where, writeBatch, onSnapshot }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { firebaseConfig } from "./firebase-config.js";
+
+/* ---------- small helpers ---------- */
+const $ = s => document.querySelector(s);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const istDay = (ms = Date.now()) => new Date(ms + 19800000).toISOString().slice(0, 10);
+const addDay = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+const dmy = d => d ? d.slice(8, 10) + "." + d.slice(5, 7) + "." + d.slice(0, 4) : "";
+const monthEnd = m => { const [y, mo] = m.split("-").map(Number); return new Date(Date.UTC(y, mo, 0)).toISOString().slice(0, 10); };
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const monthName = m => MONTHS[Number(m.slice(5, 7)) - 1] + " " + m.slice(0, 4);
+const inr = n => Math.round(Number(n) || 0).toLocaleString("en-IN");
+const signed = n => (n > 0 ? "+" : n < 0 ? "−" : "") + inr(Math.abs(n));
+const timeOf = iso => { const d = new Date(Date.parse(iso) + 19800000); return d.toISOString().slice(11, 16); };
+const whenOf = iso => iso ? dmy(istDay(Date.parse(iso))) + ", " + timeOf(iso) : "";
+const normU = s => String(s == null ? "" : s).toUpperCase().replace(/[^A-Z0-9]/g, "");
+// dealer names as SAP, the dashboard and the Excel sheets spell them: "M/S C L TRADER PRIVATE LIMITED" = "CL TRADER"
+const normName = s => String(s == null ? "" : s).toUpperCase().replace(/\bM\s*\/\s*S\b\.?/g, " ")
+  .replace(/\b(PVT|PRIVATE|LTD|LIMITED|CO|COMPANY|THE|AND)\b\.?/g, " ").replace(/[^A-Z0-9]/g, "");
+const copyOf = x => JSON.parse(JSON.stringify(x == null ? {} : x));
+const sumMap = m => Object.values(m || {}).reduce((a, b) => a + (Number(b) || 0), 0);
+const addTo = (a, b, f = 1) => { for (const [k, v] of Object.entries(b || {})) if (v) a[k] = (a[k] || 0) + f * v; return a; };
+const mapAdd = (...ms) => ms.reduce((a, m) => addTo(a, m), {});
+const isZero = m => !Object.values(m || {}).some(v => Math.round(v));
+let toastTimer = 0;
+const toast = m => { const t = $("#toast"); t.textContent = m; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 3600); };
+// two taps for anything that can't be undone: the first arms the button for 4 seconds
+function armed(btn, label){ if (btn.dataset.armed) { delete btn.dataset.armed; btn.textContent = btn.dataset.label; return true; }
+  const t = btn.firstChild; btn.dataset.label = (t && t.__hiEn) || btn.textContent; btn.dataset.armed = "1";   // the English (the Hindi screen swaps it) btn.textContent = label || "Tap again";
+  setTimeout(() => { if (btn.dataset.armed) { delete btn.dataset.armed; btn.textContent = btn.dataset.label; } }, 4000); return false; }
+
+/* ---------- depots, products ---------- */
+const DEP = [
+  { k: "TPN", label: "Transport Nagar", wh: "DEHRADUN", plant: "DEHRADUNGREY", dash: "Transport Nagar" },
+  { k: "HAR", label: "Harrawala", wh: "HARRAWALA", plant: "HARRAWALA", dash: "Harrawala" },
+  { k: "DOI", label: "Doiwala", wh: "DOIWALA", plant: "DOIWALA", dash: "Doiwala" },
+];
+const DEPK = DEP.map(d => d.k), DLAB = Object.fromEntries(DEP.map(d => [d.k, d.label]));
+const PLANT = Object.fromEntries(DEP.map(d => [d.plant, d.k]));
+const DASHDEP = Object.fromEntries(DEP.map(d => [d.dash, d.k]));
+// the SAP stock screenshot's product columns, in their order
+const SAPCOLS = ["PPC", "OPC", "Strong", "Protect", "LPP/Black", "Fast Set 53", "Fast Set 43"];
+const BASE_PRODUCTS = [
+  { name: "PPC", key: "PPC", label: "PPC" }, { name: "PPC Black", key: "BLACK", label: "BLACK" }, { name: "OPC 43", key: "OPC43", label: "OPC 43" },
+  { name: "OPC 53", key: "OPC53", label: "OPC 53" }, { name: "Super Strong (SS)", key: "SS", label: "S.S" }, { name: "Weather Protect (WSP)", key: "WSS", label: "W.S" },
+];
+let PRODS = BASE_PRODUCTS.slice();
+const pname = k => (PRODS.find(p => p.key === k) || {}).name || k;
+// best guess of which of our products a SAP name is (the Admin checks it once under Setup)
+function guessKey(s){
+  const u = String(s || "").toUpperCase(), has = w => u.includes(w);
+  const find = re => (PRODS.find(p => re.test((p.name + " " + p.key).toUpperCase())) || {}).key || "";
+  const findNot = (re, not) => (PRODS.find(p => re.test((p.name + " " + p.key).toUpperCase()) && !not.test((p.name + " " + p.key).toUpperCase())) || {}).key || "";
+  if (has("FAST") && has("43")) return find(/43.*FAST|FAST.*43/);
+  if (has("53")) return findNot(/53/, /FAST/) || find(/53/);
+  if (has("BLACK") || has("LPP")) return find(/BLACK/);
+  if (has("PROTECT") || has("WSP")) return find(/PROTECT|WSP|WSS/);
+  if (has("STRONG") || has("AD STAR") || has("ADSTAR") || has("PREMIUM")) return find(/STRONG|\bSS\b/);
+  if (has("OPC")) return findNot(/43/, /FAST/);
+  if (has("PPC")) return (PRODS.find(p => normU(p.name) === "PPC") || {}).key || "";
+  return "";
+}
+
+/* ---------- state ---------- */
+let fdb, me = "", meName = "", role = "", isAdmin = false, canEdit = false, members = [];
+let setup = {}, opening = null, capacity = null, access = [], dashDealers = [];
+let base = null;                               // where the working-out starts: the starting day, or the last month-end kept
+const sap = new Map(), sales = new Map(), disp = new Map(), audits = new Map(), adjusts = [], closes = new Map();
+let days = new Map(), issues = { cols: new Set(), mats: new Set(), dash: new Map() }, loadedFrom = null;
+let unit = "bags", depSel = "TPN";
+
+const colKey = c => (setup.cols && setup.cols[c] !== undefined) ? setup.cols[c] : guessKey(c);
+const matKey = m => (setup.mats && setup.mats[m] !== undefined) ? setup.mats[m] : guessKey(m);
+const fmt = n => unit === "mt" ? ((Number(n) || 0) / 20).toFixed(2) : inr(n);
+const fmtS = n => unit === "mt" ? (n > 0 ? "+" : n < 0 ? "−" : "") + (Math.abs(n) / 20).toFixed(2) : signed(n);
+
+// dealer identity: the SAP customer code; a dealer known only by name gets "N-<name>", a dashboard name not yet
+// matched "D-<name>"
+const salesName = {}, dashNames = {};
+function dealerName(id){
+  if (salesName[id]) return salesName[id];
+  if (opening && opening.names && opening.names[id]) return opening.names[id];
+  if (id === "UNASSIGNED") return "Dispatches not counted by dealer";
+  if (id.startsWith("D-") || id.startsWith("N-")) return dashNames[id] || id.slice(2);
+  return id;
+}
+function idForDash(name){
+  const n = normName(name);
+  if (setup.match && setup.match[n]) return setup.match[n];
+  for (const [code, nm] of Object.entries(salesName)) if (normName(nm) === n) return code;
+  if (opening && opening.names) for (const [id, nm] of Object.entries(opening.names)) if (normName(nm) === n) return id;
+  return "D-" + n;
+}
+
+/* ---------- gate ---------- */
+function gate(mode){
+  const g = $("#gate"), app = $("#app");
+  if (mode === "ok") { g.hidden = true; app.hidden = false; return; }
+  app.hidden = true; g.hidden = false;
+  const msg = {
+    checking: ["Checking access…", ""],
+    signin: ["Sign in on the dashboard first.", "Then come back here from the dashboard."],
+    ended: ["Your sign-in has ended on this device.", "Sign in on the dashboard again, then come back here."],
+    none: ["This page isn't available.", ""],
+    offline: ["Couldn't connect.", "Check your internet connection and reload the page."],
+    maint: ["Under maintenance", "The dashboard is under maintenance. Please check again after some time."],
+  }[mode] || ["This page isn't available.", ""];
+  $("#gateTitle").textContent = msg[0]; $("#gateText").textContent = msg[1];
+  $("#gateBack").hidden = mode === "checking";
+}
+
+/* ---------- loading ---------- */
+const docData = async (c, id) => { const s = await getDoc(doc(fdb, c, id)); return s.exists() ? s.data() : null; };
+const qAll = async (c, ...w) => (await getDocs(w.length ? query(collection(fdb, c), ...w) : collection(fdb, c))).docs.map(d => ({ id: d.id, ...d.data() }));
+
+async function loadSettings(){
+  const [st, pr, cap, acc, dl] = await Promise.all([docData("bookConfig", "setup"), docData("config", "products"), docData("stockConfig", "capacity"),
+    docData("stockConfig", "access"), docData("config", "dealers")]);
+  setup = st || {};
+  const list = pr && Array.isArray(pr.list) ? pr.list.filter(p => p && p.name && /^[A-Z0-9]{2,12}$/.test(p.key || "")) : [];
+  PRODS = list.length ? list.map(p => ({ name: p.name, key: p.key, label: p.label || p.name })) : BASE_PRODUCTS.slice();
+  capacity = cap || null;
+  access = acc && Array.isArray(acc.emails) ? acc.emails : [];
+  dashDealers = dl && Array.isArray(dl.list) ? dl.list.map(x => x && x.name).filter(Boolean) : [];
+}
+// everything from `from` on (the starting day, or the day after the last month-end kept)
+async function loadFrom(full){
+  for (const m of [sap, sales, disp, audits, closes]) m.clear(); adjusts.length = 0;
+  for (const k of Object.keys(salesName)) delete salesName[k];
+  opening = setup.start ? await docData("bookOpening", setup.start) : null;
+  base = null;
+  if (!setup.start || !opening) { days = new Map(); return; }
+  for (const c of await qAll("bookClose")) closes.set(c.id, c);
+  const usable = [...closes.values()].filter(c => c.start === setup.start && c.date >= setup.start).sort((a, b) => a.date.localeCompare(b.date));
+  const last = full ? null : usable[usable.length - 1];
+  base = last ? { date: addDay(last.date, 1), dealers: last.dealers || {}, god: last.godown || null, from: last.id }
+    : { date: setup.start, dealers: opening.dealers || {}, god: null, from: "start" };
+  const from = base.date;
+  const prevM = addDay(istDay().slice(0, 7) + "-01", -1).slice(0, 7), m0 = from.slice(0, 7) < prevM ? from.slice(0, 7) : prevM;
+  const months = []; for (let m = m0; m <= istDay().slice(0, 7); m = addDay(monthEnd(m), 1).slice(0, 7)) months.push(m);
+  const [sp, ds, au, aj, ...sl] = await Promise.all([
+    qAll("bookSap", where("date", ">=", from)), qAll("dispday", where("date", ">=", from)),
+    qAll("bookAudit", where("date", ">=", from)), qAll("bookAdjust", where("date", ">=", from)),
+    ...months.map(m => docData("bookSales", m))]);
+  for (const s of sp) sap.set(s.date, s);
+  for (const d of ds) disp.set(d.date || d.id, d);
+  for (const a of au) audits.set(a.date + "_" + a.g, a);
+  adjusts.push(...aj);
+  sl.forEach((s, i) => { if (s) { sales.set(months[i], s); Object.assign(salesName, s.names || {}); } });
+  loadedFrom = from;
+}
+
+/* ---------- working out the days ---------- */
+const keyedCols = cols => { const o = {}; for (const [c, n] of Object.entries(cols || {})) { const k = colKey(c); if (!n) continue; if (!k) { issues.cols.add(c); continue; } o[k] = (o[k] || 0) + n; } return o; };
+function billedOn(date){   // {g: {id: {k: bags}}}
+  const out = Object.fromEntries(DEPK.map(g => [g, {}])), s = sales.get(date.slice(0, 7)); if (!s) return out;
+  for (const ln of s.lines || []) {
+    const [, d, code, g, mi, bags] = ln.split("|"); if (d !== date || !out[g]) continue;
+    const mat = (s.mats || [])[Number(mi)] || "", k = matKey(mat);
+    if (!k) { issues.mats.add(mat); continue; }
+    const o = out[g][code] || (out[g][code] = {}); o[k] = (o[k] || 0) + Number(bags);
+  }
+  return out;
+}
+function dispOn(date){   // {g: {total: {k}, by: {id: {k}}}}
+  const d = disp.get(date) || {}, out = {};
+  for (const g of DEPK) {
+    const total = {}, by = {};
+    for (const [k, n] of Object.entries(d[g] || {})) if (typeof n === "number" && n) total[k] = n;
+    for (const [nm, it] of Object.entries((d.dealers || {})[g] || {})) {
+      const id = idForDash(nm); if (id.startsWith("D-")) { issues.dash.set(id, nm); dashNames[id] = nm; }
+      addTo(by[id] || (by[id] = {}), it);
+    }
+    const rest = addTo(copyOf(total), mapAdd(...Object.values(by)), -1);
+    for (const k of Object.keys(rest)) if (!rest[k]) delete rest[k];
+    if (!isZero(rest)) by.UNASSIGNED = rest;
+    out[g] = { total, by };
+  }
+  return out;
+}
+function adjOn(date, g){
+  const out = {};
+  for (const a of adjusts) if (a.date === date && a.g === g && a.k && a.bags) { const o = out[a.who] || (out[a.who] = {}); o[a.k] = (o[a.k] || 0) + Number(a.bags); }
+  return out;
+}
+function compute(){
+  days = new Map(); issues = { cols: new Set(), mats: new Set(), dash: new Map() };
+  if (!base) return;
+  let date = base.date, dealers = copyOf(base.dealers), god = base.god ? copyOf(base.god) : null;
+  const today = istDay();
+  while (date <= today) {
+    const s0 = sap.get(date);
+    if (!s0) { days.set(date, { date, status: "nosap" }); break; }
+    const s1 = sap.get(addDay(date, 1));
+    // nothing live: today shows only its opening; its billing and dispatches count from 12 am (as yesterday's)
+    const live = !s1 && date === today;
+    const sheet = { date, status: s1 ? "closed" : live ? "today" : "open", dep: {}, dealers: {}, sap0: s0, sap1: s1 || null };
+    const billed = live ? Object.fromEntries(DEPK.map(g => [g, {}])) : billedOn(date), dsp = live ? Object.fromEntries(DEPK.map(g => [g, { total: {}, by: {} }])) : dispOn(date);
+    const nextDealers = {}, nextGod = {};
+    for (const g of DEPK) {
+      const r0 = (s0.depots || {})[g] || {}, r1 = s1 ? ((s1.depots || {})[g] || {}) : null;
+      const sapO = keyedCols(r0.stock), trO = keyedCols(r0.transit), sapC = r1 ? keyedCols(r1.stock) : null;
+      const dO = dealers[g] || {}, bl = billed[g], dp = dsp[g], adj = live ? {} : adjOn(date, g);
+      let gO = god ? copyOf(god[g]) : mapAdd(sapO, ...Object.values(dO));
+      const audit = audits.get(date + "_" + g); let auditDiff = null;
+      if (audit) { auditDiff = addTo(copyOf(audit.counts), gO, -1); gO = copyOf(audit.counts); }
+      const bT = mapAdd(...Object.values(bl)), dT = dp.total;
+      const arr = sapC ? addTo(mapAdd(sapC, bT), sapO, -1) : null;
+      const gC = addTo(addTo(mapAdd(gO, arr || {}), dT, -1), adj.GODOWN || {});
+      const ids = new Set([...Object.keys(dO), ...Object.keys(bl), ...Object.keys(dp.by), ...Object.keys(adj).filter(x => x !== "GODOWN")]);
+      const dl = {}, carry = {};
+      for (const id of ids) {
+        const o = dO[id] || {}, b = bl[id] || {}, d = dp.by[id] || {}, a = adj[id] || {};
+        const c = addTo(addTo(mapAdd(o, b), d, -1), a);
+        for (const k of Object.keys(c)) if (!c[k]) delete c[k];
+        if (isZero(o) && isZero(b) && isZero(d) && isZero(a) && isZero(c)) continue;
+        dl[id] = { o, b, d, a, c }; if (!isZero(c)) carry[id] = c;
+      }
+      const checks = [], keys = new Set([...Object.keys(sapO), ...Object.keys(sapC || {}), ...Object.keys(bT), ...Object.keys(dT), ...Object.keys(gO)]);
+      const hasTr = r0.transit && Object.keys(r0.transit).length > 0;
+      for (const k of keys) {
+        if (arr && arr[k] < 0) checks.push({ k, t: "fell", n: -arr[k] });
+        else if (arr && hasTr && arr[k] > (trO[k] || 0)) checks.push({ k, t: "transit", n: arr[k], tr: trO[k] || 0 });
+        if ((gC[k] || 0) < 0) checks.push({ k, t: "neg", n: gC[k] });
+      }
+      sheet.dep[g] = { sapO, trO, billed: bT, arr, sapC, gO, disp: dT, gC, adj: adj.GODOWN || null, audit: audit || null, auditDiff, checks };
+      sheet.dealers[g] = dl; nextDealers[g] = carry; nextGod[g] = gC;
+    }
+    days.set(date, sheet);
+    if (!s1) break;
+    dealers = nextDealers; god = nextGod; date = addDay(date, 1);
+  }
+  keepMonthEnds();
+}
+// a month whose every day has closed is kept (bookClose/YYYY-MM): later the page starts from there and reads less
+async function keepMonthEnds(){
+  if (!canEdit || !base) return;
+  const cur = istDay().slice(0, 7);
+  for (const [date, s] of days) {
+    if (s.status !== "closed" || date !== monthEnd(date.slice(0, 7)) || date.slice(0, 7) >= cur) continue;
+    const m = date.slice(0, 7), have = closes.get(m);
+    if (have && have.start === setup.start && have.date === date) continue;
+    const rec = { month: m, start: setup.start, date, dealers: Object.fromEntries(DEPK.map(g => [g, Object.fromEntries(Object.entries(s.dealers[g]).filter(([, v]) => !isZero(v.c)).map(([id, v]) => [id, v.c]))])),
+      godown: Object.fromEntries(DEPK.map(g => [g, s.dep[g].gC])), at: new Date().toISOString(), by: me };
+    try { await setDoc(doc(fdb, "bookClose", m), rec); closes.set(m, rec); } catch (e) {}
+  }
+}
+// a change dated in a month already kept: that month and later ones are worked out afresh
+async function forgetFrom(date){
+  const m = date.slice(0, 7);
+  for (const id of [...closes.keys()]) if (id >= m) { try { await deleteDoc(doc(fdb, "bookClose", id)); } catch (e) {} closes.delete(id); }
+}
+async function refresh(full){
+  await loadFrom(full); compute(); renderAll(); saveBrief();
+}
+
+/* ---------- tabs ---------- */
+function showView(v){
+  for (const b of document.querySelectorAll(".tabs [role=tab]")) b.setAttribute("aria-selected", String(b.dataset.view === v));
+  for (const s of document.querySelectorAll("section.view")) s.hidden = s.id !== "view-" + v;
+  try { sessionStorage.setItem("book.view", v); } catch (e) {}
+}
+
+function renderAll(){
+  renderStatus(); renderDay(); renderReports(); if (isAdmin) renderSetup();
+  const b = $("#banner"), notes = [];
+  if (!setup.start || !opening) notes.push(isAdmin ? "The book hasn't started yet. Under Setup, pick the starting day and paste each depot's dealer sheet of that morning." : "The book hasn't started yet. The Admin sets the starting day under Setup.");
+  if (isAdmin && (issues.cols.size || issues.mats.size)) notes.push("Some SAP product names aren't matched to your products yet: see Setup → Products.");
+  if (isAdmin && issues.dash.size) notes.push(issues.dash.size + (issues.dash.size === 1 ? " dashboard dealer name isn't" : " dashboard dealer names aren't") + " matched to a SAP dealer yet: see Setup → Dealers.");
+  b.hidden = !notes.length; b.textContent = notes.join(" ");
+}
+
+/* ---------- morning upload: status ---------- */
+function renderStatus(){
+  const box = $("#upStatus"), today = istDay(), s = sap.get(today), reg = lastRegister();
+  const regLine = reg ? `Sale register: uploaded ${whenOf(reg.at)} by ${esc(nameOfEmail(reg.by))}, invoices up to ${dmy(reg.upto)}` + (istDay(Date.parse(reg.at)) === today ? "" : " (not uploaded today yet)") : "Sale register: not uploaded yet";
+  const sapLine = s ? `SAP stock of ${dmy(today)}: saved ${whenOf(s.at)} by ${esc(nameOfEmail(s.by))}` + (s.how === "photo" ? ` · ${s.corrected ? s.corrected.length : 0} figure${(s.corrected || []).length === 1 ? "" : "s"} corrected` : " · typed by hand") + ` · spot check ${(s.spot || []).length ? ((s.spot || []).every(x => x.ok) ? "✓" : "✗ failed") : "—"}`
+    : `SAP stock of ${dmy(today)}: not uploaded yet` + (new Date(Date.now() + 19800000).getUTCHours() >= 11 ? " (it was due by 11:00)" : " (due by 11:00)");
+  const done = s && reg && istDay(Date.parse(reg.at)) === today;
+  box.className = "status " + (done ? "ok" : s || reg ? "none" : "bad");
+  box.innerHTML = `${done ? "Today's upload is done" : "Today's upload isn't complete"}<small>${regLine}</small><small>${sapLine}</small>`;
+}
+const lastRegister = () => [...sales.values()].sort((a, b) => String(a.at).localeCompare(String(b.at))).pop() || null;
+const nameOfEmail = em => { const m = members.find(x => x.email === em); return (m && m.name) || em || ""; };
+
+/* ---------- day sheet ---------- */
+function latestDay(){ let last = null; for (const [d, s] of days) if (s.status !== "nosap") last = d; return last; }
+function renderDay(){
+  const inp = $("#d-date"); if (!inp.value) { const ld = latestDay(); const closed = [...days.values()].filter(s => s.status === "closed").map(s => s.date).pop(); inp.value = closed || ld || istDay(); }
+  const date = inp.value, s = days.get(date), st = $("#d-status"), box = $("#d-depots"), dl = $("#d-dealers");
+  st.replaceChildren(); box.replaceChildren(); dl.replaceChildren();
+  if (!base) { st.append(el("div", "empty", "The book hasn't started yet.")); $("#d-dealerPanel").hidden = true; return; }
+  if (date < base.date) {
+    const p = el("div", "panel olderbox"); p.append(el("h3", "", "An earlier day"), el("p", "hint", "This page has loaded from " + dmy(base.date) + ". Load the days before it to see " + dmy(date) + "."));
+    const b = el("button", "btn ghost", "Load earlier days"); b.type = "button"; b.addEventListener("click", async () => { b.disabled = true; b.textContent = "Loading…"; await refresh(true); });
+    const a = el("div", "actions"); a.append(b); p.append(a); st.append(p); $("#d-dealerPanel").hidden = true; return;
+  }
+  if (!s || s.status === "nosap") {
+    st.append(el("div", "empty", date < setup.start ? "The book starts on " + dmy(setup.start) + "." : "The SAP stock of " + dmy(date) + " hasn't been uploaded yet, so this day can't be worked out."));
+    $("#d-dealerPanel").hidden = true; return;
+  }
+  $("#d-dealerPanel").hidden = false;
+  // who checked the SAP stock
+  const sp = s.sap0, line = el("div", "status " + (s.status === "closed" ? "ok" : "none"));
+  line.append(document.createTextNode(s.status === "closed" ? "Closed: " + dmy(date) : s.status === "today" ? "Today: " + dmy(date) + " (opening only)" : "Waiting for the SAP stock: " + dmy(date)));
+  line.append(el("small", "", s.status === "closed" ? "Closing figures are this day's activity up to the SAP stock of " + dmy(addDay(date, 1)) + "."
+    : s.status === "today" ? "Nothing here is live. Today's billing and dispatches show after 12 am; the day closes when the SAP stock of " + dmy(addDay(date, 1)) + " is uploaded."
+    : "Billing and dispatches are in; the arrivals and the closing SAP stock come with the SAP stock of " + dmy(addDay(date, 1)) + "."));
+  line.append(el("small", "", "SAP stock of " + dmy(date) + ": " + (sp.how === "photo" ? "read from the screenshot, checked by " + nameOfEmail(sp.by) + " at " + timeOf(sp.at) + " · " + ((sp.corrected || []).length) + " corrected" : "typed by " + nameOfEmail(sp.by) + " at " + timeOf(sp.at)) + " · spot check " + ((sp.spot || []).length ? ((sp.spot || []).every(x => x.ok) ? "✓" : "✗") : "—")));
+  if (sp.how === "photo") { const b = el("button", "btn ghost small", "See the screenshot"); b.type = "button"; b.addEventListener("click", () => showPhoto(date, b)); line.append(b); }
+  st.append(line);
+  // depots
+  for (const g of DEPK) box.append(depotCard(s, g));
+  // dealers
+  renderDealers(s);
+}
+function depotCard(s, g){
+  const d = s.dep[g], card = el("div", "cap"), closed = s.status === "closed";
+  const top = el("div", "cap-top"); top.append(el("span", "cap-name", DLAB[g]));
+  const ok = !d.checks.length, today = s.status === "today";
+  top.append(el("span", "pill " + (ok ? "ok" : "bad"), ok ? (closed ? "Adds up" : today ? "Opening only" : "Waiting for SAP") : d.checks.length + (d.checks.length === 1 ? " check" : " checks")));
+  card.append(top);
+  const keys = PRODS.map(p => p.key).filter(k => [d.sapO, d.sapC, d.billed, d.gO, d.gC, d.disp, d.arr].some(m => m && m[k]));
+  // a cell is text, or [long, short]: the short one shows on phones
+  const put = (cell, c) => { if (Array.isArray(c)) cell.append(el("span", "lg", c[0]), el("span", "sh", c[1])); else cell.textContent = c; return cell; };
+  const tbl = (head, rows, cls) => { const t = el("table", "sheet mini " + (cls || "")); const th = el("thead"), tr = el("tr");
+    head.forEach(h => tr.append(put(el("th"), h))); th.append(tr); t.append(th); const tb = el("tbody");
+    for (const r of rows) { const row = el("tr", r.cls || ""); r.cells.forEach((c, i) => row.append(put(el("td", i ? "num" : ""), c))); tb.append(row); }
+    t.append(tb); const w = el("div", "tbl-wrap"); w.append(t); return w; };
+  const tot = m => m ? sumMap(m) : null;
+  const pn = k => [pname(k), (PRODS.find(p => p.key === k) || {}).label || pname(k)];
+  const sapRows = keys.map(k => ({ cells: [pn(k), fmt(d.sapO[k] || 0), fmt(d.billed[k] || 0), d.arr ? fmt(d.arr[k] || 0) : "–", d.sapC ? fmt(d.sapC[k] || 0) : "–"] }));
+  sapRows.push({ cls: "tot", cells: ["Total", fmt(tot(d.sapO)), fmt(tot(d.billed)), d.arr ? fmt(tot(d.arr)) : "–", d.sapC ? fmt(tot(d.sapC)) : "–"] });
+  const two = el("div", "two"), b1 = el("div", "stack"), b2 = el("div", "stack"); two.append(b1, b2); card.append(two);
+  if (today) {   // opening only
+    b1.append(el("div", "lbl", "SAP stock"), tbl([["Product", ""], ["Opening", "Open"]], keys.map(k => ({ cells: [pn(k), fmt(d.sapO[k] || 0)] })).concat([{ cls: "tot", cells: ["Total", fmt(tot(d.sapO))] }])));
+    b2.append(el("div", "lbl", "Godown stock"), tbl([["Product", ""], ["Opening", "Open"]], keys.map(k => ({ cells: [pn(k), fmt(d.gO[k] || 0)] })).concat([{ cls: "tot", cells: ["Total", fmt(tot(d.gO))] }])));
+  } else {
+  b1.append(el("div", "lbl", "SAP stock"), tbl([["Product", ""], ["Opening", "Open"], "Billed", ["Arrived", "Arr."], "Closing"], sapRows));
+  const godRows = keys.map(k => ({ cells: [pn(k), fmt(d.gO[k] || 0), fmt(d.disp[k] || 0), fmt(d.gC[k] || 0)], cls: (d.gC[k] || 0) < 0 ? "gap" : "" }));
+  godRows.push({ cls: "tot", cells: ["Total", fmt(tot(d.gO)), fmt(tot(d.disp)), fmt(tot(d.gC))] });
+  b2.append(el("div", "lbl", closed ? "Godown stock" : "Godown stock (arrivals count once the day closes)"), tbl([["Product", ""], ["Opening", "Open"], ["Dispatched", "Disp."], "Closing"], godRows));
+  }
+  // transit (from the screenshot)
+  if (!isZero(d.trO)) card.append(el("p", "hint", "In transit this morning: " + keys.concat(Object.keys(d.trO).filter(k => !keys.includes(k))).filter(k => d.trO[k]).map(k => pname(k) + " " + fmt(d.trO[k])).join(", ") + (unit === "mt" ? " MT" : " bags")));
+  // capacity
+  const capB = Number((capacity && capacity[g]) || 0), stock = tot(d.gC);
+  if (capB) {
+    const pct = Math.max(0, stock / capB * 100), warn = Math.min(100, Math.max(50, Number((capacity && capacity.warnPct) || 90)));
+    const cls = stock > capB ? "bad" : pct >= warn ? "warn" : "ok";
+    const bar = el("div", "capbar"); bar.setAttribute("role", "img"); bar.setAttribute("aria-label", Math.round(pct) + "% of capacity");
+    const f = el("div", "fill " + cls); f.style.width = Math.min(100, pct) + "%"; bar.append(f);
+    card.append(el("div", "lbl", "Capacity: " + fmt(capB) + (unit === "mt" ? " MT" : " bags") + " · " + Math.round(pct) + "% full" + (cls === "bad" ? " · over capacity" : cls === "warn" ? " · near capacity" : "")), bar);
+  }
+  if (d.audit) card.append(el("p", "hint", "Physical audit this morning by " + nameOfEmail(d.audit.by) + ": " + Object.entries(d.auditDiff || {}).filter(([, v]) => v).map(([k, v]) => pname(k) + " " + fmtS(v)).join(", ") + (isZero(d.auditDiff) ? "matched the worked-out stock" : " against the worked-out stock") + (d.audit.reason ? " · " + d.audit.reason : "")));
+  if (d.adj && !isZero(d.adj)) card.append(el("p", "hint", "Adjusted: " + Object.entries(d.adj).map(([k, v]) => pname(k) + " " + fmtS(v)).join(", ")));
+  for (const c of d.checks) {
+    const t = c.t === "fell" ? `${pname(c.k)}: SAP stock went down ${fmt(c.n)} more than the billing in the register. An invoice may be missing from the register, or a figure was read wrong.`
+      : c.t === "transit" ? `${pname(c.k)}: ${fmt(c.n)} arrived by the SAP stock, but only ${fmt(c.tr)} was in transit this morning. Check the SAP figures (or stock sent from the plant arrived the same day).`
+      : `${pname(c.k)}: godown stock below zero (${fmtS(c.n)}). A dispatch may have the wrong depot, or an arrival is missing.`;
+    card.append(el("p", "err", t));
+  }
+  return card;
+}
+function renderDealers(s){
+  const seg = $("#d-dep"); if (!seg.childElementCount) for (const d of DEP) { const b = el("button", "", d.label); b.type = "button"; b.dataset.g = d.k; seg.append(b); }
+  for (const b of seg.children) b.setAttribute("aria-pressed", String(b.dataset.g === depSel));
+  const box = $("#d-dealers"), q = normU($("#d-search").value);
+  box.replaceChildren();
+  const rows = Object.entries(s.dealers[depSel] || {}).map(([id, v]) => ({ id, name: dealerName(id), ...v }))
+    .filter(r => !q || normU(r.name).includes(q)).sort((a, b) => sumMap(a.c) - sumMap(b.c) || a.name.localeCompare(b.name));
+  if (!rows.length) { box.append(el("div", "empty", q ? "No dealer matches." : "No dealer balances at " + DLAB[depSel] + " on this day.")); return; }
+  const only = s.status === "today", t = el("table", "sheet mini dl" + (only ? " only" : "")), th = el("thead"), tr = el("tr");
+  (only ? ["Dealer", "Opening"] : ["Dealer", "Opening", "Billed", "Dispatched", "Closing"]).forEach(h => tr.append(el("th", "", h))); th.append(tr); t.append(th);
+  const tb = el("tbody"), sum = { o: {}, b: {}, d: {}, c: {} };
+  for (const r of rows) {
+    for (const f of ["o", "b", "d", "c"]) addTo(sum[f], r[f]);
+    const row = el("tr", "dlrow"), c = sumMap(r.c);
+    const nm = el("td"); const bt = el("button", "linkbtn", r.name); bt.type = "button"; bt.setAttribute("aria-expanded", "false"); nm.append(bt);
+    if (r.id.startsWith("D-") || r.id === "UNASSIGNED") nm.append(el("small", "m", r.id === "UNASSIGNED" ? "dispatched before dealer-wise counting" : "not matched to a SAP dealer"));
+    if (!isZero(r.a)) nm.append(el("small", "m", "adjusted " + fmtS(sumMap(r.a))));
+    const nc = (cls, t, l) => { const td = el("td", "num" + (cls ? " " + cls : ""), t); td.dataset.l = l; return td; };
+    if (only) row.append(nm, nc(c < 0 ? "neg" : c > 0 ? "pos" : "zero", fmtS(sumMap(r.o)), "Opening"));
+    else row.append(nm, nc("", fmtS(sumMap(r.o)), "Opening"), nc("", fmt(sumMap(r.b)), "Billed"), nc("", fmt(sumMap(r.d)), "Dispatched"), nc(c < 0 ? "neg" : c > 0 ? "pos" : "zero", fmtS(c), "Closing"));
+    tb.append(row);
+    const det = el("tr", "dldet"); det.hidden = true; const dt = el("td"); dt.colSpan = only ? 2 : 5;
+    const keys = PRODS.map(p => p.key).filter(k => [r.o, r.b, r.d, r.c].some(m => m[k]));
+    dt.append(el("div", "dlgrid", "")); const g = dt.firstChild;
+    for (const k of keys) { const cell = el("div");
+      if (only) cell.append(el("b", "", pname(k)), el("b", (r.o[k] || 0) < 0 ? "neg" : "pos", fmtS(r.o[k] || 0)));
+      else cell.append(el("b", "", pname(k)), el("span", "", `${fmtS(r.o[k] || 0)} + ${fmt(r.b[k] || 0)} − ${fmt(r.d[k] || 0)}${r.a[k] ? " " + fmtS(r.a[k]) : ""} = `), el("b", (r.c[k] || 0) < 0 ? "neg" : "pos", fmtS(r.c[k] || 0)));
+      g.append(cell); }
+    det.append(dt); tb.append(det);
+    bt.addEventListener("click", () => { det.hidden = !det.hidden; bt.setAttribute("aria-expanded", String(!det.hidden)); });
+  }
+  const tc = (t, l) => { const td = el("td", "num", t); td.dataset.l = l; return td; };
+  const tot = el("tr", "tot"); tot.append(el("td", "", "All dealers"), tc(fmtS(sumMap(sum.o)), "Opening"));
+  if (!only) tot.append(tc(fmt(sumMap(sum.b)), "Billed"), tc(fmt(sumMap(sum.d)), "Dispatched"), tc(fmtS(sumMap(sum.c)), "Closing"));
+  tb.append(tot); t.append(tb); const w = el("div", "tbl-wrap"); w.append(t); box.append(w);
+}
+async function showPhoto(date, btn){
+  btn.disabled = true; btn.textContent = "Loading…";
+  try { const p = await docData("bookPhoto", date); btn.remove();
+    if (!p || !p.img) { toast("No screenshot was kept for this day."); return; }
+    const box = el("div", "photo"); const img = el("img"); img.src = p.img; img.alt = "SAP stock screenshot of " + dmy(date); box.append(img); $("#d-status").append(box);
+  } catch (e) { btn.disabled = false; btn.textContent = "See the screenshot"; toast("Couldn't load it. Check your connection."); }
+}
+
+/* ---------- sale register (Excel) ---------- */
+let xlsxP = null;
+function loadXLSX(){
+  if (window.XLSX) return Promise.resolve(window.XLSX);
+  if (!xlsxP) xlsxP = new Promise((res, rej) => { const s = document.createElement("script"); s.src = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
+    s.onload = () => res(window.XLSX); s.onerror = () => { xlsxP = null; rej(new Error("xlsx")); }; document.head.appendChild(s); });
+  return xlsxP;
+}
+const isoOfCell = (X, v) => {
+  if (typeof v === "number" && v > 30000 && v < 80000) { const d = X.SSF.parse_date_code(v); return d ? `${d.y}-${String(d.m).padStart(2, "0")}-${String(d.d).padStart(2, "0")}` : ""; }
+  if (v instanceof Date) return new Date(v.getTime() - v.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  const m = String(v || "").match(/(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})/); if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+  const n = String(v || "").match(/(\d{4})-(\d{2})-(\d{2})/); return n ? n[0] : "";
+};
+async function readRegister(file){
+  const X = await loadXLSX();
+  const wb = X.read(await file.arrayBuffer(), { type: "array" });
+  const rows = X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: "" });
+  const hi = rows.findIndex(r => r.some(c => normU(c) === "BILLINGDATE"));
+  if (hi < 0) throw new Error("This doesn't look like the sale register: there is no BILLING DATE column.");
+  const H = rows[hi].map(normU), col = n => H.indexOf(n);
+  const ix = { date: col("BILLINGDATE"), code: col("SOLDTOPARTY"), plant: col("PLANTNAME"), name: col("CUSTOMERDESCRIPTION"), bags: col("SALESQUANTITYBAG"), mat: col("DESCRIPTION"), inv: col("INVOICENO") };
+  const miss = Object.entries(ix).filter(([, i]) => i < 0).map(([k]) => k);
+  if (miss.length) throw new Error("The sale register is missing columns it needs: " + miss.join(", ") + ".");
+  const byMonth = new Map(); let skipped = 0;
+  for (const r of rows.slice(hi + 1)) {
+    const g = PLANT[normU(r[ix.plant])]; if (!g) continue;
+    const date = isoOfCell(X, r[ix.date]), bags = Math.round(Number(r[ix.bags]) || 0), inv = String(r[ix.inv] || "").trim(), code = String(r[ix.code] || "").trim();
+    if (!date || !inv || !code || !bags) { skipped++; continue; }
+    const m = date.slice(0, 7), b = byMonth.get(m) || { lines: new Map(), names: {}, mats: [] }; byMonth.set(m, b);
+    const mat = String(r[ix.mat] || "").trim(); let mi = b.mats.indexOf(mat); if (mi < 0) { b.mats.push(mat); mi = b.mats.length - 1; }
+    b.names[code] = String(r[ix.name] || "").trim() || code;
+    const key = inv + "|" + g;   // an invoice has one line per product
+    const prev = b.lines.get(key + "|" + mi);
+    b.lines.set(key + "|" + mi, [inv, date, code, g, mi, (prev ? prev[5] : 0) + bags]);
+  }
+  return { byMonth, skipped };
+}
+// compare a month's new lines with what is saved: invoices added late, changed or taken off
+function diffMonth(old, nw){
+  const show = (s, ln) => { const [inv, d, code, g, mi, bags] = typeof ln === "string" ? ln.split("|") : ln; return { inv, d, code, g, mat: (s.mats || [])[Number(mi)] || "", bags: Number(bags), name: (s.names || {})[code] || code }; };
+  const om = new Map((old.lines || []).map(l => { const x = show(old, l); return [x.inv + "|" + x.g + "|" + x.mat, x]; }));
+  const nm = new Map((nw.lines || []).map(l => { const x = show(nw, l); return [x.inv + "|" + x.g + "|" + x.mat, x]; }));
+  const added = [], removed = [], changed = [];
+  for (const [k, x] of nm) { const o = om.get(k); if (!o) added.push(x); else if (o.d !== x.d || o.code !== x.code || o.bags !== x.bags) changed.push({ was: o, now: x }); }
+  for (const [k, o] of om) if (!nm.has(k)) removed.push(o);
+  return { added, removed, changed };
+}
+let regPending = null;
+const onRegister = e => { const f = e.target.files && e.target.files[0]; if (f) handleRegister(f); };
+async function handleRegister(f){
+  const out = $("#regOut"), clear = () => { $("#regFile").value = ""; };
+  out.replaceChildren(el("p", "hint", "Reading the sale register…"));
+  let r; try { r = await readRegister(f); } catch (err) { out.replaceChildren(el("p", "err", err && err.message && !/^xlsx$/.test(err.message) ? err.message : "Couldn't read that file. Check your internet connection (the Excel reader loads from the web) and try again.")); clear(); return; }
+  if (!r.byMonth.size) { out.replaceChildren(el("p", "err", "No invoices for Transport Nagar, Harrawala or Doiwala in this file.")); clear(); return; }
+  const months = [...r.byMonth.keys()].sort(), plan = [];
+  out.replaceChildren();
+  for (const m of months) {
+    const b = r.byMonth.get(m), lines = [...b.lines.values()].sort((a, c) => a[1].localeCompare(c[1]) || a[0].localeCompare(c[0])).map(l => l.join("|"));
+    const upto = lines.reduce((a, l) => l.split("|")[1] > a ? l.split("|")[1] : a, "");
+    const rec = { month: m, lines, mats: b.mats, names: b.names, upto, n: lines.length, file: f.name.slice(0, 120), at: new Date().toISOString(), by: me };
+    let old = sales.get(m); if (old === undefined) { try { old = await docData("bookSales", m); } catch (err) { old = null; } }
+    const df = old ? diffMonth(old, rec) : null;
+    plan.push({ m, rec, old, df });
+    const box = el("div", "okbox");
+    const dealers = new Set(lines.map(l => l.split("|")[2])).size;
+    box.append(el("strong", "", monthName(m) + ": " + lines.length + " invoices, " + dealers + " dealers, up to " + dmy(upto)));
+    if (!old) box.append(el("span", "", "The first upload for this month."));
+    else if (!df.added.length && !df.removed.length && !df.changed.length) box.append(el("span", "", "Same as the last upload: nothing new."));
+    else {
+      const today = istDay(), late = df.added.filter(x => x.d < addDay(today, -1));
+      box.append(el("span", "", `Since the last upload: ${df.added.length} added${late.length ? " (" + late.length + " dated earlier than yesterday)" : ""}, ${df.changed.length} changed, ${df.removed.length} taken off.`));
+      const ul = el("ul", "chg");
+      for (const x of late.slice(0, 8)) ul.append(el("li", "", `Added late: ${dmy(x.d)} · ${x.name} · ${x.bags} bags · invoice ${x.inv}`));
+      for (const c of df.changed.slice(0, 8)) ul.append(el("li", "", `Changed: ${dmy(c.was.d)} · ${c.was.name} · ${c.was.bags} → ${c.now.bags} bags${c.was.d !== c.now.d ? " · date " + dmy(c.was.d) + " → " + dmy(c.now.d) : ""} · invoice ${c.now.inv}`));
+      for (const x of df.removed.slice(0, 8)) ul.append(el("li", "", `Taken off: ${dmy(x.d)} · ${x.name} · ${x.bags} bags · invoice ${x.inv}`));
+      if (ul.childElementCount) box.append(ul);
+    }
+    const unknown = b.mats.filter(x => !matKey(x)); if (unknown.length) box.append(el("span", "err", "Not matched to a product yet (Admin, under Setup → Products): " + unknown.join(", ")));
+    out.append(box);
+  }
+  if (r.skipped) out.append(el("p", "hint", r.skipped + " lines without a date, invoice, dealer or quantity were left out."));
+  regPending = plan;
+  if (!canEdit) { out.append(el("p", "err", "You can view Stock but not upload. Ask the Admin.")); return; }
+  const a = el("div", "actions"), btn = el("button", "btn", "Save the sale register"); btn.type = "button";
+  const msg = el("span", "hint"); a.append(btn, msg); out.append(a);
+  btn.addEventListener("click", async () => {
+    btn.disabled = true; msg.textContent = "Saving…";
+    try {
+      let earliest = null;
+      for (const p of plan) {
+        const bt = writeBatch(fdb);
+        bt.set(doc(fdb, "bookSales", p.m), p.rec);
+        if (p.df && (p.df.added.length || p.df.changed.length || p.df.removed.length)) {
+          const pick = x => `${x.d}|${x.inv}|${x.name}|${x.mat}|${x.bags}`;
+          bt.set(doc(collection(fdb, "bookChanges")), { month: p.m, at: p.rec.at, by: me, added: p.df.added.slice(0, 200).map(pick), removed: p.df.removed.slice(0, 200).map(pick),
+            changed: p.df.changed.slice(0, 200).map(c => pick(c.was) + " → " + c.now.bags + (c.was.d !== c.now.d ? " on " + c.now.d : "")) });
+          for (const x of [...p.df.added, ...p.df.removed, ...p.df.changed.map(c => c.was), ...p.df.changed.map(c => c.now)]) if (!earliest || x.d < earliest) earliest = x.d;
+        }
+        await bt.commit();
+      }
+      if (earliest) await forgetFrom(earliest);
+      msg.textContent = ""; out.replaceChildren(el("p", "saved-note", "Sale register saved."));
+      clear(); regPending = null; toast("Sale register saved"); await refresh();
+    } catch (err) { btn.disabled = false; msg.textContent = err && err.code === "permission-denied" ? "Not allowed. Ask the Admin to put you on the Stock list." : "Couldn't save. Check your connection and try again."; }
+  });
+}
+
+/* ---------- SAP stock screenshot ---------- */
+let tessP = null;
+function loadTesseract(){
+  if (window.Tesseract) return Promise.resolve(window.Tesseract);
+  if (!tessP) tessP = new Promise((res, rej) => { const s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
+    s.onload = () => res(window.Tesseract); s.onerror = () => { tessP = null; rej(new Error("ocr")); }; document.head.appendChild(s); });
+  return tessP;
+}
+async function ocrEngine(){
+  if (window.__OCR_NEXT) { const e = window.__OCR_NEXT; window.__OCR_NEXT = null; return e; }   // the preview's sample screenshot
+  if (window.__OCR_TEST) return { read: (c, mode) => window.__OCR_TEST(c.toDataURL("image/png"), mode), end: async () => {} };   // the preview and checks read with a stand-in
+  const T = await loadTesseract(); const w = await T.createWorker("eng"); let cur = "";
+  const set = async mode => { if (mode === cur) return; cur = mode;
+    await w.setParameters(mode === "num" ? { tessedit_pageseg_mode: "7", tessedit_char_whitelist: "0123456789.,-" } : { tessedit_pageseg_mode: mode === "line" ? "7" : "6", tessedit_char_whitelist: "" }); };
+  return { read: async (c, mode) => { await set(mode); const r = await w.recognize(c); return { text: r.data.text, conf: r.data.confidence }; }, end: () => w.terminate() };
+}
+const loadImage = file => new Promise((res, rej) => { const u = URL.createObjectURL(file), i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("image")); i.src = u; });
+// the table's ruled lines: long unbroken runs of darker pixels across most of the picture
+function findGrid(cv){
+  const W = cv.width, H = cv.height, d = cv.getContext("2d").getImageData(0, 0, W, H).data, L = new Uint8Array(W * H);
+  for (let i = 0; i < W * H; i++) L[i] = (d[i * 4] * 299 + d[i * 4 + 1] * 587 + d[i * 4 + 2] * 114) / 1000;
+  const vbest = new Uint32Array(W), vcur = new Uint32Array(W), hbest = new Uint32Array(H);
+  for (let y = 0; y < H; y++) {
+    let cur = 0, best = 0; const o = y * W;
+    for (let x = 0; x < W; x++) {
+      const v = L[o + x];
+      const isV = v < 110 || (x >= 2 && x < W - 2 && v < Math.min(L[o + x - 2], L[o + x + 2]) - 15);
+      vcur[x] = isV ? vcur[x] + 1 : 0; if (vcur[x] > vbest[x]) vbest[x] = vcur[x];
+      const isH = v < 110 || (y >= 2 && y < H - 2 && v < Math.min(L[o + x - 2 * W], L[o + x + 2 * W]) - 15);
+      cur = isH ? cur + 1 : 0; if (cur > best) best = cur;
+    }
+    hbest[y] = best;
+  }
+  const runs = (arr, lim) => { const out = []; for (let i = 0; i < arr.length; i++) if (arr[i] > lim) { if (out.length && i - out[out.length - 1][1] <= 2) out[out.length - 1][1] = i; else out.push([i, i]); } return out.map(([a, b]) => Math.round((a + b) / 2)); };
+  return { R: runs(hbest, 0.45 * W), V: runs(vbest, 0.45 * H) };
+}
+function cellCanvas(src, x0, x1, y0, y1, scale){
+  const w = Math.max(2, x1 - x0 - 5), h = Math.max(2, y1 - y0 - 5), c = document.createElement("canvas");
+  c.width = w * scale + 24; c.height = h * scale + 24;
+  const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
+  g.drawImage(src, x0 + 3, y0 + 3, w, h, 12, 12, w * scale, h * scale);
+  const im = g.getImageData(0, 0, c.width, c.height), p = im.data;
+  for (let i = 0; i < p.length; i += 4) { const v = (p[i] * 299 + p[i + 1] * 587 + p[i + 2] * 114) / 1000; p[i] = p[i + 1] = p[i + 2] = v; }
+  g.putImageData(im, 0, 0); return c;
+}
+function cellPicture(src, x0, x1, y0, y1){
+  const pad = 4, w = x1 - x0 + 2 * pad, h = y1 - y0 + 2 * pad, c = document.createElement("canvas"), s = Math.max(1, Math.min(3, 90 / h));
+  c.width = Math.round(w * s); c.height = Math.round(h * s);
+  const g = c.getContext("2d"); g.imageSmoothingEnabled = true; g.drawImage(src, Math.max(0, x0 - pad), Math.max(0, y0 - pad), w, h, 0, 0, c.width, c.height);
+  return c.toDataURL("image/png");
+}
+const parseMT = t => { const s = String(t || "").replace(/[,\s]/g, "").replace(/[^0-9.\-]/g, ""); return /^-?\d+(\.\d+)?$/.test(s) ? Math.round(Number(s) * 100) / 100 : null; };
+const lev = (a, b) => { const m = a.length, n = b.length, d = Array.from({ length: m + 1 }, (_, i) => [i]); for (let j = 1; j <= n; j++) d[0][j] = j;
+  for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[m][n]; };
+async function readScreenshot(file, progress){
+  const img = await loadImage(file);
+  const scale = Math.min(1, 3000 / img.naturalWidth), cv = document.createElement("canvas");
+  cv.width = Math.round(img.naturalWidth * scale); cv.height = Math.round(img.naturalHeight * scale);
+  cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+  const { R, V } = findGrid(cv);
+  if (V.length < 20 || R.length < 5) throw new Error("grid");
+  progress(5, "Loading the reader…");
+  const eng = await ocrEngine();
+  try {
+    // header: the product columns, Total Stock and the report's date
+    const hdr = [];
+    for (let c = 0; c < V.length - 1; c++) hdr.push(c < 3 ? "" : (await eng.read(cellCanvas(cv, V[c], V[c + 1], R[0], R[1], 3), "block")).text.replace(/\s+/g, " ").trim());
+    progress(25, "Reading the depots…");
+    let date = ""; for (const h of hdr) { const m = h.match(/(\d{2})[.\/-](\d{2})[.\/-](\d{4})/); if (m) { date = `${m[3]}-${m[2]}-${m[1]}`; break; } }
+    const nk = s => normU(s).replace(/O/g, "0");
+    const first = hdr.findIndex(h => /PPC/i.test(h));
+    let stockC = [], trC = [], totC = -1, trTotC = -1;
+    const tot = hdr.findIndex(h => /TOTAL\s*STOCK/i.test(h)), ttr = hdr.findIndex(h => /TOTAL\s*TRANSIT/i.test(h));
+    if (first >= 0 && first + 14 <= hdr.length) { stockC = Array.from({ length: 7 }, (_, i) => first + i); trC = Array.from({ length: 7 }, (_, i) => first + 7 + i); }
+    else if (V.length === 27) { stockC = [10, 11, 12, 13, 14, 15, 16]; trC = [17, 18, 19, 20, 21, 22, 23]; }
+    else throw new Error("layout");
+    totC = tot >= 0 ? tot : trC[6] + 1; trTotC = ttr >= 0 ? ttr : totC + 1;
+    // the three depot rows, by the name in the warehouse column
+    const found = {}, whCol = 2;
+    for (let i = 1; i < R.length - 1 && Object.keys(found).length < 3; i++) {
+      const t = normU((await eng.read(cellCanvas(cv, V[whCol], V[whCol + 1], R[i], R[i + 1], 3), "line")).text);
+      for (const d of DEP) if (!found[d.k] && t && lev(t, d.wh) <= (d.wh.length > 6 ? 2 : 1)) { found[d.k] = i; break; }
+    }
+    const rows = {}; let n = 0; const all = DEP.filter(d => found[d.k] != null).length * 16 || 1;
+    for (const d of DEP) {
+      const i = found[d.k]; if (i == null) { rows[d.k] = null; continue; }
+      const read = async c => { const r = await eng.read(cellCanvas(cv, V[c], V[c + 1], R[i], R[i + 1], 3), "num"); n++; progress(25 + Math.round(70 * n / all), "Reading the depots…");
+        return { v: parseMT(r.text), raw: String(r.text || "").trim(), conf: Number(r.conf) || 0, img: cellPicture(cv, V[c], V[c + 1], R[i], R[i + 1]) }; };
+      const row = { stock: {}, transit: {}, total: null, ttotal: null };
+      for (let j = 0; j < 7; j++) row.stock[SAPCOLS[j]] = await read(stockC[j]);
+      for (let j = 0; j < 7; j++) row.transit[SAPCOLS[j]] = await read(trC[j]);
+      row.total = await read(totC); row.ttotal = await read(trTotC);
+      rows[d.k] = row;
+    }
+    progress(100, "Done");
+    return { date, rows };
+  } finally { try { await eng.end(); } catch (e) {} }
+}
+// a smaller copy of the screenshot kept with the day (the Admin can open it later)
+async function photoForRecord(file){
+  const img = await loadImage(file), c = document.createElement("canvas"), s = Math.min(1, 1800 / img.naturalWidth);
+  c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  for (const q of [0.75, 0.6, 0.45, 0.3]) { const u = c.toDataURL("image/jpeg", q); if (u.length < 850000) return u; }
+  return "";
+}
+
+// checking the figures: every cell gets a state; flagged ones need her, one by one
+let ver = null;
+function expectedRange(date, g, col){   // MT: yesterday's SAP stock − yesterday's billing, plus anything in transit yesterday
+  const y = addDay(date, -1), s = sap.get(y); if (!s || !s.depots || !s.depots[g]) return null;
+  const k = colKey(col); if (!k) return null;
+  const sales0 = sales.get(y.slice(0, 7)); if (!sales0 || (sales0.upto || "") < y) return null;
+  const prev = (s.depots[g].stock || {})[col] || 0, tr = (s.depots[g].transit || {})[col] || 0;
+  const billed = mapAdd(...Object.values(billedOn(y)[g] || {}))[k] || 0;
+  // other SAP columns that map to the same product share the billing: only check one-to-one columns
+  if (SAPCOLS.filter(c => colKey(c) === k).length > 1) return null;
+  return { lo: (prev - billed) / 20, hi: (prev - billed + tr) / 20 };
+}
+function startVerify(result, file, how){
+  const date = result.date || istDay();
+  ver = { how, file, date, rows: {}, spot: [], spotDone: false };
+  for (const d of DEP) {
+    const r = result.rows[d.k];
+    const mk = (part, col, x) => ({ g: d.k, part, col, read: x ? x.v : null, raw: x ? x.raw : "", val: x ? x.v : null, conf: x ? x.conf : 0, img: x ? x.img : "", flags: [], ok: false });
+    ver.rows[d.k] = { missing: !r && how !== "typed", stock: SAPCOLS.map(c => mk("stock", c, r && r.stock[c])), transit: SAPCOLS.map(c => mk("transit", c, r && r.transit[c])),
+      total: mk("total", "Total Stock", r && r.total), ttotal: mk("ttotal", "Total Transit", r && r.ttotal) };
+  }
+  flagAll(); ver.flagged0 = pending().length; renderVerify();
+}
+function flagAll(){
+  for (const d of DEP) {
+    const R = ver.rows[d.k];
+    for (const c of [...R.stock, ...R.transit, R.total, R.ttotal]) {
+      c.flags = c.flags.filter(f => f === "spot");
+      if (ver.how === "typed" || R.typed) { if (c.val == null && !c.ok && (c.part === "stock" || c.part === "total")) c.flags.push("type"); continue; }
+      if (c.val == null) c.flags.push("unclear");
+      else if (c.conf < 70) c.flags.push("unsure");
+    }
+    const sumOf = cells => Math.round(cells.reduce((a, c) => a + (c.val || 0), 0) * 100) / 100;
+    if (R.total.val != null && Math.abs(sumOf(R.stock) - R.total.val) > 0.001) {
+      const low = R.stock.filter(c => c.conf < 92 && !c.ok);
+      for (const c of (low.length ? low : R.stock.filter(c => !c.ok))) if (!c.flags.includes("sum")) c.flags.push("sum");
+      if (!R.total.ok) R.total.flags.push("sum");
+    }
+    if (R.ttotal.val != null && Math.abs(sumOf(R.transit) - R.ttotal.val) > 0.001) {
+      const low = R.transit.filter(c => c.conf < 92 && !c.ok);
+      for (const c of (low.length ? low : R.transit.filter(c => !c.ok))) if (!c.flags.includes("sum")) c.flags.push("sum");
+      if (!R.ttotal.ok) R.ttotal.flags.push("sum");
+    }
+    for (const c of R.stock) {
+      const ex = c.val != null ? expectedRange(ver.date, d.k, c.col) : null;
+      if (ex && (c.val < ex.lo - 0.001 || c.val > ex.hi + 0.001) && !c.ok) { c.flags.push("fit"); c.ex = ex; }
+    }
+  }
+}
+const flagText = (c, f) => ({
+  unclear: "Couldn't read this figure.", unsure: "Not sure this was read right.", type: "Type the figure from the screenshot.",
+  sum: "The products don't add up to the photo's total: one of these figures, or the total, was read wrong.",
+  fit: c.ex ? `Expected between ${c.ex.lo.toFixed(2)} and ${c.ex.hi.toFixed(2)} from yesterday's stock, billing and transit.` : "Doesn't fit yesterday's stock and billing.",
+  spot: "Your spot-check answer differs from what was read. Look at this figure again." }[f] || "");
+const pending = () => { const out = []; for (const d of DEP) { const R = ver.rows[d.k]; if (R.missing) continue; for (const c of [...R.stock, ...R.transit, R.total, R.ttotal]) if (c.flags.length && !c.ok) out.push(c); } return out; };
+const sumsOk = () => DEP.every(d => { const R = ver.rows[d.k]; if (R.missing) return true;
+  const s = Math.round(R.stock.reduce((a, c) => a + (c.val || 0), 0) * 100) / 100, t = Math.round(R.transit.reduce((a, c) => a + (c.val || 0), 0) * 100) / 100;
+  return R.total.val != null && Math.abs(s - R.total.val) < 0.001 && (R.ttotal.val == null || Math.abs(t - R.ttotal.val) < 0.001); });
+function renderVerify(){
+  const out = $("#sapOut"); out.replaceChildren();
+  if (!ver) return;
+  const head = el("div", "row");
+  const df = el("div", "field"); df.append(el("label", "lbl", "Stock report of (opening of this day)")); const di = el("input"); di.type = "date"; di.value = ver.date; di.id = "v-date";
+  di.addEventListener("change", () => { ver.date = di.value; flagAll(); renderVerify(); }); df.append(di); head.append(df); out.append(head);
+  if (ver.date !== istDay()) out.append(el("p", "err", ver.date > istDay() ? "That date is in the future." : "This report is for " + dmy(ver.date) + ", not today. Check the date."));
+  if (sap.get(ver.date)) out.append(el("p", "err", "The SAP stock of " + dmy(ver.date) + " was already saved by " + nameOfEmail(sap.get(ver.date).by) + " at " + timeOf(sap.get(ver.date).at) + ". Saving replaces it."));
+  const left = pending();
+  out.append(el("p", left.length ? "hint strong" : "saved-note", ver.how === "typed" ? "Type each depot's closing stock and the row's Total Stock, exactly as in the screenshot." :
+    left.length ? left.length + (left.length === 1 ? " figure needs" : " figures need") + " your check: compare each one with the bit of the screenshot next to it, then correct it or tap Matches." : "Every figure passed the checks."));
+  for (const d of DEP) {
+    const R = ver.rows[d.k], card = el("div", "vcard");
+    card.append(el("h3", "", d.label + (ver.how === "photo" ? " · row " + d.wh : "")));
+    if (R.missing) { card.append(el("p", "err", "This depot's row wasn't found in the screenshot. Type it, or choose a clearer screenshot."));
+      const b = el("button", "btn ghost small", "Type " + d.label + "'s figures"); b.type = "button"; b.addEventListener("click", () => { R.missing = false; R.typed = true; flagAll(); renderVerify(); }); card.append(b); out.append(card); continue; }
+    const part = (cells, totalCell, title, isTr) => {
+      const box = isTr ? el("details", "vtr") : el("div", "vpart");
+      if (isTr) { box.append(el("summary", "", title)); if (cells.some(c => c.flags.length && !c.ok) || (totalCell.flags.length && !totalCell.ok)) box.open = true; }
+      else box.append(el("div", "lbl", title));
+      for (const c of [...cells, totalCell]) box.append(cellRow(c));
+      const s = Math.round(cells.reduce((a, c) => a + (c.val || 0), 0) * 100) / 100, ok = totalCell.val != null && Math.abs(s - totalCell.val) < 0.001;
+      box.append(el("p", ok ? "saved-note" : "err", "Products add up to " + s.toFixed(2) + (ok ? " = the total ✓" : totalCell.val == null ? "" : ", the total says " + totalCell.val.toFixed(2))));
+      return box;
+    };
+    card.append(part(R.stock, R.total, "Closing stock (MT)", false), part(R.transit, R.ttotal, "In transit (MT)", true));
+    out.append(card);
+  }
+  // next: spot check, then save
+  const a = el("div", "savebar"), msg = el("span", "savebar-msg"), act = el("div", "actions");
+  a.append(msg, act); out.append(a);
+  if (left.length || !sumsOk()) { msg.textContent = left.length ? "Check the highlighted figures first." : "Each depot's products must add up to its Total Stock."; return; }
+  if (!ver.spotDone) {   // everyone, whether read from the photo or typed by hand
+    if (!ver.spot.length) pickSpot();
+    if (ver.spot.length) {
+      msg.textContent = "Spot check: type these figures from the screenshot.";
+      const sc = el("div", "spot"); a.before(sc);
+      sc.append(el("strong", "", "Spot check"), el("p", "hint", "Without looking at the boxes above, type what the screenshot shows."));
+      for (const q of ver.spot) {
+        const f = el("div", "field"); const lab = el("label", "lbl", DLAB[q.g] + " · " + q.col + (q.part === "transit" ? " (in transit)" : "")); const inp = el("input"); inp.type = "text"; inp.inputMode = "decimal"; inp.id = "spot-" + q.g + "-" + q.part + "-" + normU(q.col);
+        lab.htmlFor = inp.id; inp.addEventListener("input", () => { q.typed = inp.value; }); f.append(lab, inp); sc.append(f);
+      }
+      const b = el("button", "btn", "Check my answers"); b.type = "button"; act.append(b);
+      b.addEventListener("click", () => {
+        for (const q of ver.spot) {
+          const v = parseMT(q.typed), c = ver.rows[q.g][q.part].find(x => x.col === q.col);
+          q.ok = v != null && Math.abs(v - c.val) < 0.001; q.answer = v;
+          if (!q.ok) { c.ok = false; if (!c.flags.includes("spot")) c.flags.push("spot"); }
+        }
+        ver.spotDone = true; renderVerify();
+      });
+      return;
+    }
+  }
+  const failed = ver.spot.filter(q => !q.ok);
+  msg.textContent = failed.length ? "Spot check: " + failed.length + " answer" + (failed.length === 1 ? "" : "s") + " differed. Recorded." : ver.spot.length ? "Spot check passed ✓" : "All figures typed.";
+  if (!canEdit) { msg.textContent = "You can view Stock but not upload."; return; }
+  const save = el("button", "btn", "Save the SAP stock of " + dmy(ver.date)); save.type = "button"; act.append(save);
+  save.addEventListener("click", () => saveSap(save, msg));
+}
+function cellRow(c){
+  const r = el("div", "vrow" + (c.flags.length && !c.ok ? " flag" : c.ok && c.flags.length ? " fixed" : ""));
+  const lab = el("label", "vlab", c.col); const id = "v-" + c.g + "-" + c.part + "-" + normU(c.col); lab.htmlFor = id;
+  const inp = el("input"); inp.id = id; inp.type = "text"; inp.inputMode = "decimal"; inp.value = c.val == null ? "" : c.val.toFixed(2);
+  inp.addEventListener("change", () => { const v = parseMT(inp.value); c.val = v; c.ok = v != null;
+    flagAll(); renderVerify(); const n = document.getElementById(id); if (n) n.focus(); });
+  r.append(lab, inp);
+  const st = el("span", "vst", c.flags.length && !c.ok ? "!" : "✓"); st.setAttribute("aria-hidden", "true"); r.append(st);
+  if (c.flags.length && !c.ok) {
+    const det = el("div", "vflag");
+    if (c.img) { const im = el("img"); im.src = c.img; im.alt = "The screenshot at " + c.col; det.append(im); }
+    const why = el("span"); for (const t of c.flags.map(f => flagText(c, f)).filter(Boolean)) why.append(el("span", "", t), " "); det.append(why);
+    if (c.val != null) { const b = el("button", "btn ghost small", "Matches the screenshot"); b.type = "button"; b.addEventListener("click", () => { c.ok = true; flagAll(); renderVerify(); }); det.append(b); }
+    r.append(det);
+  }
+  return r;
+}
+function pickSpot(){
+  const pool = [];
+  for (const d of DEP) { const R = ver.rows[d.k]; if (R.missing) continue; for (const c of R.stock) if (c.val && !c.flags.length) pool.push(c); }
+  const flaggedAny = DEP.some(d => { const R = ver.rows[d.k]; return !R.missing && [...R.stock, ...R.transit, R.total, R.ttotal].some(c => c.flags.length); });
+  const n = Math.min(pool.length, flaggedAny ? 1 : 2);
+  for (let i = 0; i < n; i++) { const j = Math.floor(Math.random() * pool.length); const c = pool.splice(j, 1)[0]; ver.spot.push({ g: c.g, part: c.part, col: c.col, typed: "" }); }
+  if (!ver.spot.length) ver.spotDone = true;
+}
+async function saveSap(btn, msg){
+  const date = ver.date;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > istDay()) { msg.textContent = "Pick the report's date."; return; }
+  if (sap.get(date) && !armed(btn, "Tap again to replace the saved figures")) return;
+  btn.disabled = true; msg.textContent = "Saving…";
+  const bags = mt => Math.round((mt || 0) * 20);
+  const depots = {};
+  for (const d of DEP) { const R = ver.rows[d.k]; if (R.missing) continue;
+    depots[d.k] = { stock: Object.fromEntries(R.stock.map(c => [c.col, bags(c.val)])), transit: Object.fromEntries(R.transit.map(c => [c.col, bags(c.val)])) }; }
+  if (Object.keys(depots).length < 3) { btn.disabled = false; msg.textContent = "All three depots are needed."; return; }
+  const corrected = [];
+  if (ver.how === "photo") for (const d of DEP) { const R = ver.rows[d.k]; if (R.missing || R.typed) continue;
+    for (const c of [...R.stock, ...R.transit, R.total, R.ttotal]) if (c.read !== c.val) corrected.push({ g: d.k, part: c.part, col: c.col, read: c.read, saved: c.val }); }
+  const typedRows = DEP.filter(d => ver.rows[d.k].typed).map(d => d.k);
+  const rec = { date, depots, how: ver.how, by: me, at: new Date().toISOString(), corrected, typedRows,
+    spot: ver.spot.map(q => ({ g: q.g, part: q.part, col: q.col, answer: q.answer == null ? null : q.answer, ok: !!q.ok })),
+    flagged: ver.flagged0 || 0 };
+  try {
+    const b = writeBatch(fdb);
+    b.set(doc(fdb, "bookSap", date), rec);
+    if (ver.how === "photo" && ver.file) { const img = await photoForRecord(ver.file); if (img) b.set(doc(fdb, "bookPhoto", date), { date, img, by: me, at: rec.at }); }
+    await b.commit();
+    if (closes.size) await forgetFrom(addDay(date, -1));
+    ver = null; $("#sapOut").replaceChildren(el("p", "saved-note", "SAP stock of " + dmy(date) + " saved.")); $("#sapFile").value = "";
+    toast("SAP stock saved"); await refresh();
+  } catch (e) { btn.disabled = false; msg.textContent = e && e.code === "permission-denied" ? "Not allowed. Ask the Admin to put you on the Stock list." : "Couldn't save. Check your connection and try again."; }
+}
+const onScreenshot = e => { const f = e.target.files && e.target.files[0]; if (f) handleScreenshot(f); };
+async function handleScreenshot(f){
+  const out = $("#sapOut"); out.replaceChildren();
+  const bar = el("div", "progress"), fill = el("div", "fill"), lab = el("p", "hint", "Reading the screenshot…"); bar.append(fill); out.append(lab, bar);
+  try {
+    const res = await readScreenshot(f, (p, t) => { fill.style.width = p + "%"; lab.textContent = t + " " + p + "%"; });
+    startVerify(res, f, "photo");
+  } catch (err) {
+    out.replaceChildren(el("p", "err", err && err.message === "grid" ? "Couldn't find the table in this picture. Use the screenshot as it came (not a photo of a screen), or type the figures."
+      : err && err.message === "ocr" ? "The reader didn't load. Check your internet connection and try again, or type the figures." : "Couldn't read this picture. Try again, or type the figures."));
+    const b = el("button", "btn ghost small", "Type the figures instead"); b.type = "button"; b.addEventListener("click", () => startVerify({ date: istDay(), rows: Object.fromEntries(DEP.map(d => [d.k, null])) }, null, "typed")); out.append(b);
+  }
+}
+
+/* ---------- reports ---------- */
+function renderReports(){
+  if (!$("#r-day").value) $("#r-day").value = $("#d-date").value || istDay();
+  if (!$("#r-month").value) $("#r-month").value = istDay().slice(0, 7);
+  // audits due
+  const due = $("#a-due"); due.replaceChildren();
+  const every = Number(setup.auditEvery) || 15, today = istDay();
+  for (const d of DEP) {
+    const last = [...audits.values()].filter(a => a.g === d.k).map(a => a.date).sort().pop() || "";
+    const from = last || setup.start; if (!from) continue;
+    const left = every - Math.round((Date.parse(today) - Date.parse(from)) / 864e5);
+    due.append(el("p", left <= 0 ? "err" : "hint", d.label + ": " + (last ? "last audit " + dmy(last) : "no audit since the book started") + (left <= 0 ? " · due now" : " · next due in " + left + (left === 1 ? " day" : " days"))));
+  }
+  const seg = $("#a-dep"); if (!seg.childElementCount) for (const d of DEP) { const b = el("button", "", d.label); b.type = "button"; b.dataset.g = d.k; b.setAttribute("aria-pressed", String(d.k === "TPN")); seg.append(b); }
+  if (!$("#a-date").value) $("#a-date").value = today;
+  renderAuditGrid();
+  $("#auditForm").hidden = !canEdit;
+  const al = $("#a-list"); al.replaceChildren();
+  const list = [...audits.values()].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 12);
+  if (list.length) { const ul = el("ul", "chg"); for (const a of list) ul.append(el("li", "", `${dmy(a.date)} · ${DLAB[a.g]} · by ${nameOfEmail(a.by)} · ` + (!a.expected ? "difference on the day sheet" : Object.entries(addTo(copyOf(a.counts), a.expected, -1)).filter(([, v]) => v).map(([k, v]) => pname(k) + " " + signed(v)).join(", ") || "matched") + (a.reason ? " · " + a.reason : ""))); al.append(ul); }
+  // adjustments
+  $("#adjForm").hidden = !isAdmin;
+  if (isAdmin) {
+    const jd = $("#j-dep"); if (!jd.childElementCount) for (const d of DEP) { const o = el("option", "", d.label); o.value = d.k; jd.append(o); }
+    fillAdjWho(); const jp = $("#j-prod"); jp.replaceChildren(); for (const p of PRODS) { const o = el("option", "", p.name); o.value = p.key; jp.append(o); }
+    if (!$("#j-date").value) $("#j-date").value = today;
+  }
+  const jl = $("#j-list"); jl.replaceChildren();
+  const aj = adjusts.slice().sort((a, b) => b.date.localeCompare(a.date));
+  if (!aj.length) jl.append(el("p", "hint", "No adjustments."));
+  else { const ul = el("ul", "chg"); for (const a of aj) { const li = el("li", "", `${dmy(a.date)} · ${DLAB[a.g]} · ${a.who === "GODOWN" ? "godown stock" : dealerName(a.who)} · ${pname(a.k)} ${signed(a.bags)} bags · ${a.reason} · ${nameOfEmail(a.by)}`);
+      if (isAdmin) { const b = el("button", "btn ghost small", "Remove"); b.type = "button"; b.addEventListener("click", async () => { if (!armed(b)) return; try { await deleteDoc(doc(fdb, "bookAdjust", a.id)); await forgetFrom(a.date); toast("Adjustment removed"); await refresh(); } catch (e) { toast("Couldn't remove it."); } }); li.append(" ", b); }
+      ul.append(li); } jl.append(ul); }
+  renderChanges();
+}
+function fillAdjWho(){
+  const w = $("#j-who"), g = $("#j-dep").value || "TPN", cur = w.value; w.replaceChildren();
+  const o0 = el("option", "", "Godown stock"); o0.value = "GODOWN"; w.append(o0);
+  const s = days.get($("#j-date").value) || [...days.values()].filter(x => x.dealers).pop();
+  const ids = new Set(Object.keys(((s && s.dealers) || {})[g] || {})); for (const id of Object.keys(salesName)) ids.add(id);
+  for (const id of [...ids].sort((a, b) => dealerName(a).localeCompare(dealerName(b)))) { const o = el("option", "", dealerName(id)); o.value = id; w.append(o); }
+  if (cur) w.value = cur;
+}
+async function renderChanges(){
+  const box = $("#c-list");
+  if (box.dataset.loaded === loadedFrom) return; box.dataset.loaded = loadedFrom || "";
+  box.replaceChildren(el("p", "hint", "Loading…"));
+  try {
+    const since = new Date(Date.now() - 45 * 864e5).toISOString();
+    const list = (await qAll("bookChanges", where("at", ">=", since))).sort((a, b) => b.at.localeCompare(a.at));
+    box.replaceChildren();
+    if (!list.length) { box.append(el("p", "hint", "No changes in the last 45 days.")); return; }
+    for (const c of list) {
+      const d = el("details", "chgbox"); d.append(el("summary", "", `${whenOf(c.at)} · ${monthName(c.month)}: ${c.added.length} added, ${c.changed.length} changed, ${c.removed.length} taken off`));
+      const ul = el("ul", "chg");
+      const row = (t, s) => { const [dt, inv, nm, mat, bags] = s.split("|"); ul.append(el("li", "", `${t}: ${dmy(dt)} · ${nm} · ${mat} · ${bags} bags · invoice ${inv}`)); };
+      c.added.forEach(s => row("Added", s)); c.changed.forEach(s => row("Changed", s)); c.removed.forEach(s => row("Taken off", s));
+      d.append(ul); box.append(d);
+    }
+  } catch (e) { box.replaceChildren(el("p", "hint", "Couldn't load them. Check your connection.")); }
+}
+function renderAuditGrid(){
+  const g = [...$("#a-dep").children].find(b => b.getAttribute("aria-pressed") === "true"); const dep = g ? g.dataset.g : "TPN";
+  const date = $("#a-date").value, s = days.get(date), exp = s && s.dep ? s.dep[dep].gO : null;
+  const grid = $("#a-grid"), keep = Object.fromEntries([...grid.querySelectorAll("input")].map(i => [i.dataset.k, i.value]));
+  grid.replaceChildren();
+  for (const p of PRODS) {
+    const lab = el("label"); lab.append(el("span", "k", p.label || p.name));
+    const i = el("input"); i.type = "number"; i.min = "0"; i.step = "1"; i.inputMode = "numeric"; i.dataset.k = p.key; i.value = keep[p.key] || ""; i.setAttribute("aria-label", p.name + " bags counted");
+    lab.append(i, el("small", "", exp && s.dep[dep].audit == null ? "worked out " + inr(exp[p.key] || 0) : "")); grid.append(lab);
+  }
+}
+async function onAudit(e){
+  e.preventDefault();
+  const g = [...$("#a-dep").children].find(b => b.getAttribute("aria-pressed") === "true").dataset.g, date = $("#a-date").value, msg = $("#a-msg");
+  const counts = {}; for (const i of $("#a-grid").querySelectorAll("input")) if (i.value !== "") counts[i.dataset.k] = Math.round(Number(i.value));
+  if (!date) { msg.textContent = "Pick the date."; return; }
+  if (!Object.keys(counts).length) { msg.textContent = "Enter the bags counted."; return; }
+  if (date > istDay()) { msg.textContent = "That date is in the future."; return; }
+  // the worked-out stock of that morning, if that day is in already (before the SAP stock is uploaded it isn't: the
+  // difference then shows on the day sheet once it is)
+  const s = days.get(date), known = !!(s && s.dep);
+  const expected = !known ? null : s.dep[g].audit ? addTo(copyOf(s.dep[g].gO), s.dep[g].auditDiff || {}, -1) : copyOf(s.dep[g].gO);
+  for (const p of PRODS) if (counts[p.key] == null) counts[p.key] = 0;
+  const diff = expected ? addTo(copyOf(counts), expected, -1) : {}, reason = $("#a-reason").value.trim();
+  if (!isZero(diff) && reason.length < 3) { msg.textContent = "There is a difference: write the reason."; return; }
+  msg.textContent = "Saving…";
+  try { await setDoc(doc(fdb, "bookAudit", date + "_" + g), { date, g, counts, expected, reason, by: me, at: new Date().toISOString() });
+    await forgetFrom(date); msg.textContent = ""; $("#a-reason").value = ""; for (const i of $("#a-grid").querySelectorAll("input")) i.value = "";
+    toast("Audit saved: " + DLAB[g] + ", " + dmy(date)); await refresh();
+    if (!known) msg.textContent = "Saved. The difference from the worked-out stock shows on the day sheet once the SAP stock of " + dmy(date) + " is uploaded.";
+  } catch (err) { msg.textContent = err && err.code === "permission-denied" ? "Not allowed." : "Couldn't save. Check your connection and try again."; }
+}
+async function onAdjust(e){
+  e.preventDefault();
+  const rec = { date: $("#j-date").value, g: $("#j-dep").value, who: $("#j-who").value, k: $("#j-prod").value, bags: Math.round(Number($("#j-bags").value) || 0), reason: $("#j-reason").value.trim(), by: me, at: new Date().toISOString() };
+  const msg = $("#j-msg");
+  if (!rec.date || !rec.bags) { msg.textContent = "Enter the date and the bags."; return; }
+  if (rec.reason.length < 3) { msg.textContent = "Write the reason."; return; }
+  try { await addDoc(collection(fdb, "bookAdjust"), rec); await forgetFrom(rec.date); $("#j-bags").value = ""; $("#j-reason").value = ""; msg.textContent = ""; toast("Adjustment saved"); await refresh(); }
+  catch (err) { msg.textContent = "Couldn't save. Check your connection and try again."; }
+}
+// Excel downloads
+function saveBook(X, wb, name){
+  if (window.__DHS_PREVIEW) { X.write(wb, { type: "array", bookType: "xlsx" }); return false; }   // the preview can't download
+  const blob = new Blob([X.write(wb, { type: "array", bookType: "xlsx" })], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); return true;
+}
+async function downloadDay(){
+  const date = $("#r-day").value, s = days.get(date), msg = $("#r-msg");
+  if (!s || !s.dep) { msg.textContent = "That day hasn't been worked out (its SAP stock is needed)."; return; }
+  let X; try { X = await loadXLSX(); } catch (e) { msg.textContent = "The Excel maker didn't load. Check your connection."; return; }
+  const wb = X.utils.book_new(), rows = [["Depot", "Product", "SAP opening", "Billed", "Arrived", "SAP closing", "Godown opening", "Dispatched", "Godown closing"]];
+  for (const g of DEPK) { const d = s.dep[g]; for (const p of PRODS) { const k = p.key; if (![d.sapO, d.sapC, d.billed, d.gO, d.gC, d.disp].some(m => m && m[k])) continue;
+    rows.push([DLAB[g], p.name, d.sapO[k] || 0, d.billed[k] || 0, d.arr ? d.arr[k] || 0 : "", d.sapC ? d.sapC[k] || 0 : "", d.gO[k] || 0, d.disp[k] || 0, d.gC[k] || 0]); } }
+  X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(rows), "Depots (bags)");
+  const dr = [["Depot", "Dealer", "SAP code", ...PRODS.flatMap(p => [p.name + " opening", p.name + " billed", p.name + " dispatched", p.name + " closing"]), "Opening", "Billed", "Dispatched", "Closing"]];
+  for (const g of DEPK) for (const [id, v] of Object.entries(s.dealers[g])) dr.push([DLAB[g], dealerName(id), /^\d+$/.test(id) ? id : "", ...PRODS.flatMap(p => [v.o[p.key] || 0, v.b[p.key] || 0, v.d[p.key] || 0, v.c[p.key] || 0]), sumMap(v.o), sumMap(v.b), sumMap(v.d), sumMap(v.c)]);
+  X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(dr), "Dealers (bags)");
+  msg.textContent = saveBook(X, wb, "DHS_Stock_Day_" + date + ".xlsx") ? "Downloaded the day sheet of " + dmy(date) + "." : "The file is ready. Excel downloads work on your real site; they're blocked inside this preview.";
+}
+async function downloadMonth(){
+  const m = $("#r-month").value, msg = $("#r-msg");
+  if (!m) return;
+  if (base && m + "-01" < base.date && loadedFrom !== setup.start) { msg.textContent = "Loading the earlier days…"; await refresh(true); }
+  const ds = [...days.values()].filter(s => s.dep && s.date.slice(0, 7) === m);
+  if (!ds.length) { msg.textContent = "No worked-out days in " + monthName(m) + "."; return; }
+  let X; try { X = await loadXLSX(); } catch (e) { msg.textContent = "The Excel maker didn't load. Check your connection."; return; }
+  const first = ds[0], last = ds[ds.length - 1], wb = X.utils.book_new(), rows = [["Depot", "Dealer", "SAP code", "Opening " + dmy(first.date), "Billed", "Dispatched", "Closing " + dmy(last.date)]];
+  for (const g of DEPK) {
+    const ids = new Set(ds.flatMap(s => Object.keys(s.dealers[g])));
+    for (const id of ids) { const o = (first.dealers[g][id] || {}).o || {}, c = (last.dealers[g][id] || {}).c || {};
+      const b = ds.reduce((a, s) => a + sumMap((s.dealers[g][id] || {}).b), 0), d = ds.reduce((a, s) => a + sumMap((s.dealers[g][id] || {}).d), 0);
+      rows.push([DLAB[g], dealerName(id), /^\d+$/.test(id) ? id : "", sumMap(o), b, d, sumMap(c)]); }
+  }
+  X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(rows), "Dealers (bags)");
+  const dd = [["Date", "Depot", "SAP opening", "Billed", "Arrived", "SAP closing", "Godown opening", "Dispatched", "Godown closing"]];
+  for (const s of ds) for (const g of DEPK) { const d = s.dep[g]; dd.push([s.date, DLAB[g], sumMap(d.sapO), sumMap(d.billed), d.arr ? sumMap(d.arr) : "", d.sapC ? sumMap(d.sapC) : "", sumMap(d.gO), sumMap(d.disp), sumMap(d.gC)]); }
+  X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(dd), "Depots by day (bags)");
+  msg.textContent = saveBook(X, wb, "DHS_Stock_Month_" + m + ".xlsx") ? "Downloaded " + monthName(m) + "." : "The file is ready. Excel downloads work on your real site; they're blocked inside this preview.";
+}
+
+/* ---------- setup (Admin) ---------- */
+let pasted = { TPN: null, HAR: null, DOI: null }, pasteDep = "TPN";
+function renderSetup(){
+  $("#tab-set").hidden = false;
+  const note = $("#s-startNote");
+  note.textContent = setup.start && opening ? "The book starts on the morning of " + dmy(setup.start) + " with " + DEPK.map(g => DLAB[g] + " " + Object.keys((opening.dealers || {})[g] || {}).length).join(", ") + " dealer balances. Pasting new sheets and saving starts it again."
+    : "Pick the starting day, then paste each depot's dealer sheet of that morning (minus = pendency, plus = advance). Upload that day's SAP stock on Morning upload too.";
+  if (!$("#s-date").value) $("#s-date").value = setup.start || istDay();
+  const seg = $("#s-dep"); if (!seg.childElementCount) for (const d of DEP) { const b = el("button", "", d.label); b.type = "button"; b.dataset.g = d.k; seg.append(b); }
+  for (const b of seg.children) { b.setAttribute("aria-pressed", String(b.dataset.g === pasteDep)); b.textContent = DLAB[b.dataset.g] + (pasted[b.dataset.g] ? " ✓" : ""); }
+  $("#s-pasteHint").textContent = "Copy the dealer rows from Excel: the name, then " + PRODS.map(p => p.label || p.name).join(", ") + " (a total at the end is fine). Bags; minus = pendency, plus = advance.";
+  renderPasted();
+  renderProductMatch(); renderDealerMatch(); renderRemind(); renderCapacity(); renderAccess();
+}
+function dealerOptions(){
+  const ids = new Map(); for (const [code, nm] of Object.entries(salesName)) ids.set(code, nm + " · " + code);
+  if (opening && opening.names) for (const [id, nm] of Object.entries(opening.names)) if (!ids.has(id)) ids.set(id, nm + (/^\d+$/.test(id) ? " · " + id : ""));
+  return [...ids.entries()].sort((a, b) => a[1].localeCompare(b[1]));
+}
+function readPaste(){
+  const txt = $("#s-paste").value, msg = $("#s-readMsg"), N = PRODS.length, rows = [];
+  for (const line of txt.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    const parts = line.split("\t").map(s => s.trim());
+    const name = parts[0]; const nums = parts.slice(1).filter(s => s !== "").map(s => Number(String(s).replace(/,/g, "")));
+    if (!name || /^(DEALER|NAME|PARTY)\b/i.test(name) || nums.some(isNaN)) continue;
+    const vals = {}; PRODS.forEach((p, i) => { const v = nums[i]; if (v) vals[p.key] = Math.round(v); });
+    rows.push({ name, vals, n: nums.length });
+  }
+  if (!rows.length) { msg.textContent = "No dealer rows found."; return; }
+  const odd = rows.filter(r => r.n !== N && r.n !== N + 1 && r.n !== 0);
+  const opts = dealerOptions();
+  for (const r of rows) { const n = normName(r.name); const hit = opts.find(([id, lab]) => normName(lab.split(" · ")[0]) === n); r.id = hit ? hit[0] : "N-" + n; r.auto = !!hit; }
+  pasted[pasteDep] = rows;
+  msg.textContent = rows.length + " rows read for " + DLAB[pasteDep] + "." + (odd.length ? " " + odd.length + " rows have a different number of figures: check them." : "");
+  renderSetup();
+}
+function renderPasted(){
+  const box = $("#s-rows"); box.replaceChildren(); const rows = pasted[pasteDep];
+  $("#s-save").disabled = !DEPK.some(g => pasted[g]);
+  if (!rows) return;
+  const opts = dealerOptions();
+  const tot = {}; rows.forEach(r => addTo(tot, r.vals));
+  box.append(el("p", "hint", DLAB[pasteDep] + ": " + rows.length + " dealers · total " + PRODS.filter(p => tot[p.key]).map(p => (p.label || p.name) + " " + signed(tot[p.key])).join(", ")));
+  const list = el("div", "links");
+  for (const r of rows) {
+    const row = el("div", "linkrow"), nm = el("div", "nm"); nm.append(el("b", "", r.name), el("small", "", PRODS.filter(p => r.vals[p.key]).map(p => (p.label || p.name) + " " + signed(r.vals[p.key])).join(", ") || "all zero"));
+    const pick = el("div", "pick"), s = el("select"); s.setAttribute("aria-label", "SAP dealer for " + r.name);
+    const o0 = el("option", "", "Not in SAP's list: keep as " + r.name); o0.value = "N-" + normName(r.name); s.append(o0);
+    for (const [id, lab] of opts) { const o = el("option", "", lab); o.value = id; s.append(o); }
+    s.value = r.id; s.addEventListener("change", () => { r.id = s.value; r.auto = false; });
+    pick.append(s); if (!r.auto && r.id.startsWith("N-") && opts.length) pick.append(el("small", "hint", "No SAP dealer spelt like this: pick one if it's the same dealer."));
+    row.append(nm, pick); list.append(row);
+  }
+  box.append(list);
+}
+async function saveStart(){
+  const btn = $("#s-save"), msg = $("#s-saveMsg"), date = $("#s-date").value;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { msg.textContent = "Pick the starting day."; return; }
+  const missing = DEPK.filter(g => !pasted[g]);
+  if (missing.length && !btn.dataset.armed) msg.textContent = "Not pasted: " + missing.map(g => DLAB[g]).join(", ") + ". Their dealers start at zero.";
+  if (!armed(btn, missing.length ? "Tap again to save anyway" : "Tap again to start the book on " + dmy(date))) return;
+  const dealers = {}, names = {};
+  for (const g of DEPK) { dealers[g] = {}; for (const r of pasted[g] || []) { const cur = dealers[g][r.id] || {}; dealers[g][r.id] = addTo(cur, r.vals); names[r.id] = r.id.startsWith("N-") ? r.name : (salesName[r.id] || r.name); } }
+  btn.disabled = true; msg.textContent = "Saving…";
+  try {
+    const b = writeBatch(fdb);
+    b.set(doc(fdb, "bookOpening", date), { date, dealers, names, by: me, at: new Date().toISOString() });
+    b.set(doc(fdb, "bookConfig", "setup"), { ...setup, start: date, startBy: me, startAt: new Date().toISOString() });
+    await b.commit();
+    pasted = { TPN: null, HAR: null, DOI: null }; $("#s-paste").value = ""; msg.textContent = ""; btn.disabled = false;
+    toast("The book starts on " + dmy(date)); await loadSettings(); await refresh();
+  } catch (e) { btn.disabled = false; msg.textContent = "Couldn't save. Only the Admin can change this."; }
+}
+function renderProductMatch(){
+  const box = $("#m-prod"); box.replaceChildren();
+  const mats = new Set(); for (const s of sales.values()) for (const m of s.mats || []) mats.add(m);
+  const items = [...SAPCOLS.map(c => ({ t: "col", name: c, sub: "SAP stock screenshot column" })), ...[...mats].sort().map(m => ({ t: "mat", name: m, sub: "Sale register product" }))];
+  for (const it of items) {
+    const row = el("div", "linkrow"), nm = el("div", "nm"); nm.append(el("b", "", it.name), el("small", "", it.sub));
+    const s = el("select"); s.dataset.t = it.t; s.dataset.name = it.name; s.setAttribute("aria-label", "Product for " + it.name);
+    const o0 = el("option", "", "Not one of ours"); o0.value = ""; s.append(o0);
+    for (const p of PRODS) { const o = el("option", "", p.name); o.value = p.key; s.append(o); }
+    s.value = it.t === "col" ? colKey(it.name) : matKey(it.name);
+    const pick = el("div", "pick"); pick.append(s); row.append(nm, pick); box.append(row);
+  }
+}
+async function saveProducts(){
+  const cols = {}, mats = {}; for (const s of $("#m-prod").querySelectorAll("select")) (s.dataset.t === "col" ? cols : mats)[s.dataset.name] = s.value;
+  try { await setDoc(doc(fdb, "bookConfig", "setup"), { ...setup, cols, mats }); setup.cols = cols; setup.mats = mats; $("#m-prodMsg").textContent = ""; toast("Products saved"); compute(); renderAll(); saveBrief(); }
+  catch (e) { $("#m-prodMsg").textContent = "Couldn't save. Only the Admin can change this."; }
+}
+function renderDealerMatch(){
+  const box = $("#m-deal"); box.replaceChildren();
+  const names = new Set(dashDealers); for (const d of disp.values()) for (const g of DEPK) for (const n of Object.keys((d.dealers || {})[g] || {})) names.add(n);
+  const opts = dealerOptions();
+  if (!names.size) { box.append(el("p", "hint", "No dashboard dealer names yet.")); return; }
+  for (const n of [...names].sort()) {
+    const auto = (() => { const x = normName(n); for (const [code, nm] of Object.entries(salesName)) if (normName(nm) === x) return code; if (opening && opening.names) for (const [id, nm] of Object.entries(opening.names)) if (normName(nm) === x) return id; return ""; })();
+    const cur = (setup.match || {})[normName(n)] || auto;
+    const row = el("div", "linkrow"), nm = el("div", "nm"); nm.append(el("b", "", n), el("small", "", cur ? (auto && !((setup.match || {})[normName(n)]) ? "matched by its spelling" : "matched") : "not matched yet"));
+    const s = el("select"); s.dataset.name = n; s.setAttribute("aria-label", "SAP dealer for " + n);
+    const o0 = el("option", "", "Not matched"); o0.value = ""; s.append(o0);
+    for (const [id, lab] of opts) { const o = el("option", "", lab); o.value = id; s.append(o); }
+    s.value = cur;
+    // a likely match by a near spelling, offered but not chosen
+    if (!cur) { const x = normName(n); const near = opts.find(([, lab]) => { const y = normName(lab.split(" · ")[0]); return y.replace(/S$/, "") === x.replace(/S$/, "") || (x.length > 5 && lev(x, y) <= 2) || (Math.min(x.length, y.length) >= 6 && (x.startsWith(y) || y.startsWith(x))); });
+      if (near) { const b = el("button", "btn ghost small sug", "Looks like " + near[1].split(" · ")[0] + "?"); b.type = "button"; b.addEventListener("click", () => { s.value = near[0]; b.remove(); }); nm.append(b); } }
+    const pick = el("div", "pick"); pick.append(s); row.append(nm, pick); box.append(row);
+  }
+}
+async function saveDealers(){
+  const match = {}; for (const s of $("#m-deal").querySelectorAll("select")) if (s.value) match[normName(s.dataset.name)] = s.value;
+  try { await setDoc(doc(fdb, "bookConfig", "setup"), { ...setup, match }); setup.match = match; $("#m-dealMsg").textContent = ""; toast("Dealers saved"); compute(); renderAll(); saveBrief(); }
+  catch (e) { $("#m-dealMsg").textContent = "Couldn't save. Only the Admin can change this."; }
+}
+function renderRemind(){
+  const s = $("#s-remind"), cur = setup.remind || ""; s.replaceChildren();
+  const o0 = el("option", "", "Nobody (Brief only)"); o0.value = ""; s.append(o0);
+  for (const m of members.filter(m => m.role !== "viewer")) { const o = el("option", "", (m.name || m.email) + " · " + m.email); o.value = m.email; s.append(o); }
+  s.value = cur; $("#s-every").value = setup.auditEvery || 15;
+}
+async function saveRemind(){
+  const remind = $("#s-remind").value, every = Math.max(7, Math.min(60, Math.round(Number($("#s-every").value) || 15)));
+  try { await setDoc(doc(fdb, "bookConfig", "setup"), { ...setup, remind, remindName: nameOfEmail(remind), auditEvery: every }); setup.remind = remind; setup.auditEvery = every; $("#s-remindMsg").textContent = ""; toast("Saved"); renderReports(); }
+  catch (e) { $("#s-remindMsg").textContent = "Couldn't save. Only the Admin can change this."; }
+}
+function renderCapacity(){
+  const f = $("#cap-form"); f.replaceChildren();
+  for (const d of DEP) { const lab = el("label"); lab.append(el("span", "k", d.label + " (MT)")); const i = el("input"); i.type = "number"; i.step = "0.05"; i.min = "0"; i.inputMode = "decimal"; i.dataset.g = d.k; i.setAttribute("aria-label", d.label + " capacity MT");
+    i.value = capacity && capacity[d.k] ? (capacity[d.k] / 20).toFixed(2) : ""; lab.append(i); f.append(lab); }
+  const lab = el("label"); lab.append(el("span", "k", "Warn from (% full)")); const w = el("input"); w.type = "number"; w.min = "50"; w.max = "100"; w.step = "1"; w.id = "cap-warn"; w.setAttribute("aria-label", "Warn from percent full");
+  w.value = (capacity && capacity.warnPct) || 90; lab.append(w); f.append(lab);
+}
+async function saveCapacity(){
+  const rec = { ...(capacity || {}) };
+  for (const i of $("#cap-form").querySelectorAll("input[data-g]")) { const v = Number(i.value); if (v < 0) { $("#cap-msg").textContent = "Capacity can't be negative."; return; } rec[i.dataset.g] = Math.round(v * 20); }
+  const w = Math.round(Number($("#cap-warn").value) || 90); if (w < 50 || w > 100) { $("#cap-msg").textContent = "Warn level must be between 50% and 100%."; return; }
+  rec.warnPct = w; rec.updatedBy = me; rec.updatedAt = new Date().toISOString();
+  try { await setDoc(doc(fdb, "stockConfig", "capacity"), rec); capacity = rec; $("#cap-msg").textContent = ""; toast("Capacity saved"); renderDay(); }
+  catch (e) { $("#cap-msg").textContent = "Couldn't save. Only the Admin can change this."; }
+}
+function renderAccess(){
+  const box = $("#accList"); box.replaceChildren();
+  const ROLE = { admin: "Admin", dispatch: "Supervisor", dmo: "DMO", desk: "Dispatch", viewer: "Viewer" };
+  for (const p of members.slice().sort((a, b) => (a.role === "admin" ? -1 : b.role === "admin" ? 1 : 0) || String(a.name || a.email).localeCompare(String(b.name || b.email)))) {
+    const row = el("label", "accrow"), cb = el("input"); cb.type = "checkbox"; cb.dataset.email = p.email;
+    const admin = p.role === "admin"; cb.checked = admin || access.includes(p.email); cb.disabled = admin;
+    const t = el("span"); t.append(el("b", "", p.name || p.email), el("small", "", p.email + " · " + (ROLE[p.role] || p.role || "") + (admin ? " · always allowed" : p.role === "viewer" ? " · view only" : " · morning upload and audits")));
+    row.append(cb, t); box.append(row);
+  }
+  if (!members.length) box.append(el("p", "hint", "No one on the team yet."));
+}
+async function onAccess(e){
+  const cb = e.target; if (!cb.dataset || !cb.dataset.email) return;
+  const em = cb.dataset.email, on = cb.checked, next = on ? [...new Set([...access, em])] : access.filter(x => x !== em);
+  try { await setDoc(doc(fdb, "stockConfig", "access"), { emails: next, updatedBy: me, updatedAt: new Date().toISOString() }); access = next; toast((on ? "Can now open Stock: " : "Can no longer open Stock: ") + em); }
+  catch (err) { cb.checked = !on; toast("Couldn't save. Only the Admin can change this."); }
+}
+// dispatches counted by dealer, worked out again from the orders (for days before this version)
+async function recount(){
+  const btn = $("#s-recount"), msg = $("#s-recountMsg");
+  if (!setup.start) { msg.textContent = "Set the starting day first."; return; }
+  if (!armed(btn, "Tap again to count from " + dmy(setup.start))) return;
+  btn.disabled = true; msg.textContent = "Reading the orders…";
+  try {
+    const from = Date.parse(setup.start + "T00:00:00+05:30");
+    const orders = await qAll("orders", where("dispatchedAt", ">=", from));
+    const keyOf = Object.fromEntries(PRODS.map(p => [p.name, p.key]));
+    const byDay = new Map();
+    for (const o of orders) {
+      if (o.dispatchedAt == null || o.mark === "Cancelled") continue;
+      const g = DASHDEP[o.depot]; if (!g) continue;
+      const d = istDay(o.dispatchedAt), rec = byDay.get(d) || { date: d, dealers: {} }; byDay.set(d, rec);
+      const items = Array.isArray(o.items) && o.items.length ? o.items : [{ product: o.product, bags: o.bags }];
+      const dn = String(o.dealer || "") || "—";
+      for (const it of items) { const k = keyOf[it.product], n = Math.round(Number(it.bags) || 0); if (!k || !n) continue;
+        (rec[g] = rec[g] || {})[k] = ((rec[g] || {})[k] || 0) + n;
+        const dd = ((rec.dealers[g] = rec.dealers[g] || {})[dn] = rec.dealers[g][dn] || {}); dd[k] = (dd[k] || 0) + n; }
+    }
+    const today = istDay(), b = [];
+    for (let d = setup.start; d <= today; d = addDay(d, 1)) b.push({ date: d, ...(byDay.get(d) || { dealers: {} }), at: Date.now(), by: me, fixed: true });
+    for (let i = 0; i < b.length; i += 200) { const wb = writeBatch(fdb); for (const r of b.slice(i, i + 200)) wb.set(doc(fdb, "dispday", r.date), r); await wb.commit(); }
+    await forgetFrom(setup.start);
+    msg.textContent = "Counted " + orders.length + " orders over " + b.length + " days."; btn.disabled = false; await refresh();
+  } catch (e) { btn.disabled = false; msg.textContent = "Couldn't finish: " + ((e && e.code) || "error") + ". Nothing is lost; try again."; }
+}
+
+/* ---------- the Admin's Brief: a summary saved for the dashboard ---------- */
+let briefKey = "";
+async function saveBrief(){
+  if (!canEdit || !base) return;
+  const sheets = [...days.values()].filter(s => s.dep), last = sheets[sheets.length - 1]; if (!last) return;
+  const today = istDay(), m = today.slice(0, 7);
+  const stock = {}, pend = {}, checks = [];
+  for (const g of DEPK) {
+    const d = last.dep[g], sapNow = d.sapC || d.sapO;
+    stock[g] = Object.fromEntries(PRODS.map(p => [p.key, { sap: sapNow[p.key] || 0, phys: d.gC[p.key] || 0 }]));
+    pend[g] = Object.fromEntries(Object.entries(last.dealers[g]).map(([id, v]) => [dealerName(id), sumMap(v.c)]).filter(([, n]) => n));
+  }
+  for (const s of sheets.filter(s => s.date >= addDay(today, -7))) for (const g of DEPK) for (const c of s.dep[g].checks)
+    checks.push(`${dmy(s.date)} · ${DLAB[g]} · ${pname(c.k)}: ` + (c.t === "fell" ? `SAP stock fell ${inr(c.n)} bags more than the billing` : c.t === "transit" ? `${inr(c.n)} bags arrived but only ${inr(c.tr)} were in transit` : `godown stock below zero (${signed(c.n)})`));
+  const every = Number(setup.auditEvery) || 15, due = [];
+  for (const g of DEPK) { const lastA = [...audits.values()].filter(a => a.g === g).map(a => a.date).sort().pop();
+    if (!lastA ? Date.parse(today) - Date.parse(setup.start) >= every * 864e5 : Date.parse(today) - Date.parse(lastA) >= every * 864e5) due.push(DLAB[g] + (lastA ? " (last " + dmy(lastA) + ")" : " (none yet)")); }
+  const s0 = sap.get(today), verify = s0 ? { date: today, by: nameOfEmail(s0.by), at: s0.at, how: s0.how, corrected: (s0.corrected || []).length, flagged: s0.flagged || 0, typedRows: (s0.typedRows || []).length, spot: (s0.spot || []).length ? (s0.spot || []).every(x => x.ok) : null } : null;
+  const reg = lastRegister();
+  const rec = { today, at: Date.now(), by: me, reports: Object.fromEntries(DEPK.map(g => [g, [...sap.keys()].sort().pop() || ""])), stock, pend, recon: {}, tally: {}, gaps: [],
+    corrections: adjusts.filter(a => a.date.slice(0, 7) === m).map(a => ({ date: a.date, godown: a.g, what: a.who === "GODOWN" ? "Godown stock" : dealerName(a.who), bags: a.bags, reason: a.reason, by: a.by })),
+    book: { day: last.date, status: last.status, verify, checks: checks.slice(0, 20), auditsDue: due, unmatchedDash: issues.dash.size,
+      unmatchedProd: issues.cols.size + issues.mats.size, register: reg ? { at: reg.at, upto: reg.upto } : null, remind: setup.remindName || "" } };
+  const key = JSON.stringify({ ...rec, at: 0 });
+  if (key === briefKey) return; briefKey = key;
+  try { await setDoc(doc(fdb, "stockBrief", "latest"), rec); } catch (e) {}
+}
+
+/* ---------- start ---------- */
+if (document.documentElement.classList.contains("embedded")) $("#gateBack").target = "_top";
+gate("checking");
+let app, auth;
+try { app = initializeApp(firebaseConfig); auth = getAuth(app); fdb = initializeFirestore(app, { localCache: memoryLocalCache() }); }
+catch (e) { gate("offline"); }
+let started = false;
+if (auth) onAuthStateChanged(auth, async user => {
+  if (started) { if (!user) gate("signin"); return; }
+  if (!user || !user.email) return gate("signin");
+  me = user.email.toLowerCase();
+  let md;
+  try { const m = await getDoc(doc(fdb, "members", me)); if (!m.exists()) return gate("none"); md = m.data(); }
+  catch (e) { return gate(e && e.code === "unavailable" ? "offline" : "none"); }
+  try { const tok = await user.getIdTokenResult(); if ((md.sess || 0) > Number(tok.claims.auth_time || 0)) return gate("ended"); } catch (e) {}
+  role = md.role; isAdmin = role === "admin"; meName = md.name || me;
+  try { await loadSettings(); } catch (e) { return gate("none"); }
+  if (!isAdmin && !access.includes(me)) return gate("none");
+  canEdit = isAdmin || ["dispatch", "dmo", "desk"].includes(role);
+  try { members = (await getDocs(collection(fdb, "members"))).docs.map(d => ({ email: d.id, ...d.data() })); } catch (e) { members = []; }
+  $("#whoName").textContent = meName;
+  started = true; gate("ok");
+  if (!isAdmin) onSnapshot(doc(fdb, "config", "maintenance"), s => { const d = s.exists() ? s.data() : {}; if (d.on) gate("maint"); }, () => {});
+  let v = "up"; try { v = sessionStorage.getItem("book.view") || "up"; } catch (e) {}
+  if (v === "set" && !isAdmin) v = "up";
+  showView(v);
+  $("#regPanel").hidden = $("#sapPanel").hidden = !canEdit;
+  try { await refresh(); } catch (e) { $("#banner").hidden = false; $("#banner").textContent = "Couldn't load the figures. Check your connection and reload the page."; }
+});
+for (const b of document.querySelectorAll(".tabs [role=tab]")) b.addEventListener("click", () => showView(b.dataset.view));
+$("#regFile").addEventListener("change", onRegister);
+$("#sapFile").addEventListener("change", onScreenshot);
+$("#sapType").addEventListener("click", () => startVerify({ date: istDay(), rows: Object.fromEntries(DEP.map(d => [d.k, null])) }, null, "typed"));
+$("#d-date").addEventListener("change", renderDay);
+$("#d-unit").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; unit = b.dataset.u; for (const x of $("#d-unit").children) x.setAttribute("aria-pressed", String(x === b)); renderDay(); });
+$("#d-dep").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; depSel = b.dataset.g; const s = days.get($("#d-date").value); if (s && s.dealers) renderDealers(s); });
+$("#d-search").addEventListener("input", () => { const s = days.get($("#d-date").value); if (s && s.dealers) renderDealers(s); });
+$("#r-dayBtn").addEventListener("click", downloadDay);
+$("#r-monthBtn").addEventListener("click", downloadMonth);
+$("#a-dep").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; for (const x of $("#a-dep").children) x.setAttribute("aria-pressed", String(x === b)); renderAuditGrid(); });
+$("#a-date").addEventListener("change", renderAuditGrid);
+$("#auditForm").addEventListener("submit", onAudit);
+$("#adjForm").addEventListener("submit", onAdjust);
+$("#j-dep").addEventListener("change", fillAdjWho);
+$("#j-date").addEventListener("change", fillAdjWho);
+$("#s-dep").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; pasteDep = b.dataset.g; $("#s-paste").value = ""; $("#s-readMsg").textContent = ""; renderSetup(); });
+$("#s-read").addEventListener("click", readPaste);
+$("#s-save").addEventListener("click", saveStart);
+$("#m-prodSave").addEventListener("click", saveProducts);
+$("#m-dealSave").addEventListener("click", saveDealers);
+$("#s-remindSave").addEventListener("click", saveRemind);
+$("#cap-save").addEventListener("click", saveCapacity);
+$("#accList").addEventListener("change", onAccess);
+$("#s-recount").addEventListener("click", recount);
+if (window.__DHS_PREVIEW) window.__BOOK = { handleRegister, handleScreenshot, loadXLSX, showView, SAPCOLS, DEP };
+$("#oldLedger").addEventListener("click", e => { if (window.__OLD_LEDGER) { e.preventDefault(); window.__OLD_LEDGER(); } });
+</script>
+</body>
+</html>

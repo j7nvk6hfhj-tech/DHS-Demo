@@ -2807,6 +2807,7 @@ $("#impFile").addEventListener("change", importFile);
       return { today, start: origOpening ? origOpening.date : '', stock, recon, pend, reports: latest, tally, gaps, corrections };
     }
     function queueBrief() {
+      return;   // 30 Nov 2026: the Daily Stock Book (daybook.html) keeps the Brief's stock figures now; this old ledger doesn't
       if (!canWrite || !db || !opening || !entriesLoaded || !freshLoad) return;
       clearTimeout(briefTimer);
       briefTimer = setTimeout(async () => {

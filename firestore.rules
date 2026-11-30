@@ -288,13 +288,13 @@ service cloud.firestore {
     match /dispday/{day} {
       allow read: if stockUser();
       allow write: if day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && request.resource.data.get('date', '') == day
-        && request.resource.data.keys().hasOnly(['date', 'TPN', 'HAR', 'DOI', 'at', 'by', 'fixed']) && request.resource.data.get('by', '') == myEmail()
+        && request.resource.data.keys().hasOnly(['date', 'TPN', 'HAR', 'DOI', 'dealers', 'at', 'by', 'fixed']) && request.resource.data.get('by', '') == myEmail()
         && canOrder();
     }
-    // the Admin's Brief: a summary the ledger saves while someone who can make changes has it open
+    // the Admin's Brief: a summary the stock book saves while someone who can do the morning upload has it open
     match /stockBrief/{id} {
       allow read: if isAdmin();
-      allow write: if id == 'latest' && request.resource.data.get('by', '') == myEmail() && stockEditor();
+      allow write: if id == 'latest' && request.resource.data.get('by', '') == myEmail() && bookEditorR(roleNow());
     }
     function reportWriteOk(reportId, r) {
       let d = request.resource.data;
@@ -325,6 +325,63 @@ service cloud.firestore {
     match /stockConfig/{docId} {
       allow read: if stockUser();
       allow write: if isAdmin();
+    }
+
+    // ---------- Daily Stock Book (daybook.html, 30 Nov 2026) ----------
+    // Same privacy as the ledger: only the Admin and the people on stockConfig/access can read anything here.
+    // The morning upload (sale register, SAP stock) and the physical audits: everyone on the list except Viewers.
+    // The starting day and dealer balances, the name matching and adjustments: the Admin only.
+    function bookEditorR(r) { return r == 'admin' || (staffR(r) && stockUserR(r)); }
+    function bookByMe() { return request.resource.data.get('by', '') == myEmail(); }
+    function isDay(d) { return d is string && d.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'); }
+    match /bookConfig/{id} {
+      allow read: if stockUser();
+      allow write: if isAdmin();
+    }
+    match /bookOpening/{day} {
+      allow read: if stockUser();
+      allow write: if isAdmin();
+    }
+    match /bookAdjust/{id} {
+      allow read: if stockUser();
+      allow write: if isAdmin();
+    }
+    // the sale register, one record per month: quantities only (no money)
+    match /bookSales/{month} {
+      allow read: if stockUser();
+      allow create, update: if month.matches('^[0-9]{4}-[0-9]{2}$') && request.resource.data.get('month', '') == month && bookByMe()
+        && request.resource.data.get('lines', null) is list && bookEditorR(roleNow());
+      allow delete: if isAdmin();
+    }
+    // each morning's SAP stock (its date = the opening of that day), and the screenshot it was read from
+    match /bookSap/{day} {
+      allow read: if stockUser();
+      allow create, update: if isDay(day) && request.resource.data.get('date', '') == day && bookByMe()
+        && request.resource.data.get('depots', null) is map && bookEditorR(roleNow());
+      allow delete: if isAdmin();
+    }
+    match /bookPhoto/{day} {
+      allow read: if stockUser();
+      allow create, update: if isDay(day) && request.resource.data.get('date', '') == day && bookByMe() && bookEditorR(roleNow());
+      allow delete: if isAdmin();
+    }
+    // what changed in the sale register between two uploads: kept, never edited
+    match /bookChanges/{id} {
+      allow read: if stockUser();
+      allow create: if bookByMe() && bookEditorR(roleNow());
+      allow update, delete: if isAdmin();
+    }
+    match /bookAudit/{id} {
+      allow read: if stockUser();
+      allow create, update: if isDay(request.resource.data.get('date', null)) && id == request.resource.data.date + '_' + request.resource.data.get('g', '')
+        && bookByMe() && request.resource.data.get('counts', null) is map && bookEditorR(roleNow());
+      allow delete: if isAdmin();
+    }
+    // month-ends kept so the page reads less; worked out again (deleted) when something earlier changes
+    match /bookClose/{month} {
+      allow read: if stockUser();
+      allow create, update: if month.matches('^[0-9]{4}-[0-9]{2}$') && request.resource.data.get('month', '') == month && bookByMe() && bookEditorR(roleNow());
+      allow delete: if bookEditorR(roleNow());
     }
   }
 }

@@ -240,6 +240,116 @@
   p(/^Dealer balance · (.+)$/, m => "डीलर बैलेंस · " + m[1]);
   p(/^\+ (.+)$/, m => { const y = tr(m[1]); return y == null ? null : "+ " + y; });
 
+  /* ---- Daily Stock Book (daybook.html, 30 Nov 2026) ---- */
+  const DD = "(\\d{2}\\.\\d{2}\\.\\d{4})";
+  const DEPS = s => s.split(", ").map(dep).join(", ");
+  p(R("(\\d+) dashboard dealer names? (?:isn't|aren't) matched to a SAP dealer yet: see Setup → Dealers\\."), m => "डैशबोर्ड के " + m[1] + " डीलर नाम अभी किसी SAP डीलर से नहीं मिलाए गए: सेटअप → डीलर देखें।");
+  p(R("Sale register: uploaded (.+?) by (.+?), invoices up to " + DD + "( \\(not uploaded today yet\\))?"), m => "सेल रजिस्टर: " + m[1] + " को " + m[2] + " ने अपलोड किया, " + m[3] + " तक के इनवॉइस" + (m[4] ? " (आज अभी अपलोड नहीं हुआ)" : ""));
+  p(R("SAP stock of " + DD + ": not uploaded yet \\((it was due|due) by 11:00\\)"), m => m[1] + " का SAP स्टॉक: अभी अपलोड नहीं हुआ (" + (m[2] === "due" ? "11:00 तक देना है" : "11:00 तक देना था") + ")");
+  p(R("SAP stock of " + DD + ": saved (.+?) by ([^·]+)"), m => m[1] + " का SAP स्टॉक: " + m[2] + " को " + m[3] + " ने सेव किया");
+  p(R("SAP stock of " + DD + ": read from the screenshot, checked by (.+?) at (\\d+:\\d+)"), m => m[1] + " का SAP स्टॉक: स्क्रीनशॉट से पढ़ा, " + m[2] + " ने " + m[3] + " बजे जाँचा");
+  p(R("SAP stock of " + DD + ": typed by (.+?) at (\\d+:\\d+)"), m => m[1] + " का SAP स्टॉक: " + m[2] + " ने " + m[3] + " बजे टाइप किया");
+  p(R("(\\d+) figures? corrected"), m => m[1] + " आँकड़े सुधारे");
+  p(R("(\\d+) corrected"), m => m[1] + " सुधारे");
+  p(R("spot check (✓|✗ failed|✗|—)"), m => "स्पॉट चेक " + (m[1] === "✓" ? "✓" : m[1] === "—" ? "—" : "✗ फ़ेल"));
+  p(/^typed by hand$/, () => "हाथ से टाइप किया");
+  p(R("Closed: " + DD), m => "बंद: " + m[1]);
+  p(R("In progress: " + DD), m => "चालू: " + m[1]);
+  p(R("Today: " + DD + " \\(opening only\\)"), m => "आज: " + m[1] + " (केवल शुरुआती)");
+  p(R("Waiting for the SAP stock: " + DD), m => "SAP स्टॉक का इंतज़ार: " + m[1]);
+  p(R("Nothing here is live\\. Today's billing and dispatches show after 12 am; the day closes when the SAP stock of " + DD + " is uploaded\\."), m => "यहाँ कुछ भी लाइव नहीं है। आज की बिलिंग और डिस्पैच रात 12 बजे के बाद दिखेंगे; " + m[1] + " का SAP स्टॉक अपलोड होने पर दिन बंद होगा।");
+  p(R("Billing and dispatches are in; the arrivals and the closing SAP stock come with the SAP stock of " + DD + "\\."), m => "बिलिंग और डिस्पैच आ गए हैं; आवक और क्लोज़िंग SAP स्टॉक " + m[1] + " के SAP स्टॉक के साथ आएँगे।");
+  p(R("Closing figures are this day's activity up to the SAP stock of " + DD + "\\."), m => "क्लोज़िंग आँकड़े इस दिन का हिसाब हैं, " + m[1] + " के SAP स्टॉक तक।");
+  p(R("The day closes when the SAP stock of " + DD + " is uploaded\\. Until then: opening, billing and dispatches so far\\."), m => m[1] + " का SAP स्टॉक अपलोड होने पर यह दिन बंद होगा। तब तक: शुरुआती, बिलिंग और अब तक के डिस्पैच।");
+  p(R("(\\d+) checks?"), m => m[1] + " जाँच");
+  p(R("In transit this morning: (.+) (bags|MT)"), m => "आज सुबह रास्ते में: " + m[1] + (m[2] === "MT" ? " MT" : " बैग"));
+  p(R("Capacity: ([\\d,.]+) (bags|MT)"), m => "क्षमता: " + m[1] + (m[2] === "MT" ? " MT" : " बैग"));
+  p(R("(\\d+)% full"), m => m[1] + "% भरा");
+  p(/^over capacity$/, () => "क्षमता से ज़्यादा");
+  p(/^near capacity$/, () => "क्षमता के करीब");
+  p(R("Physical audit this morning by (.+?): (.*?)(matched the worked-out stock| against the worked-out stock)"), m => "आज सुबह " + m[1] + " ने फ़िज़िकल ऑडिट किया: " + (m[3] === "matched the worked-out stock" ? "निकाले गए स्टॉक से मेल खाया" : "निकाले गए स्टॉक से अंतर " + m[2]));
+  p(R("Adjusted: (.+)"), m => "एडजस्ट: " + m[1]);
+  p(R("adjusted (.+)"), m => "एडजस्ट " + m[1]);
+  p(R("(.+?): SAP stock went down ([\\d,.]+) more than the billing in the register\\. An invoice may be missing from the register, or a figure was read wrong\\."),
+    m => m[1] + ": SAP स्टॉक रजिस्टर की बिलिंग से " + m[2] + " ज़्यादा घटा। हो सकता है रजिस्टर में कोई इनवॉइस न हो, या कोई आँकड़ा गलत पढ़ा गया हो।");
+  p(R("(.+?): ([\\d,.]+) arrived by the SAP stock, but only ([\\d,.]+) was in transit this morning\\. Check the SAP figures \\(or stock sent from the plant arrived the same day\\)\\."),
+    m => m[1] + ": SAP स्टॉक के हिसाब से " + m[2] + " आया, पर आज सुबह रास्ते में सिर्फ़ " + m[3] + " था। SAP के आँकड़े जाँचें (या प्लांट से भेजा स्टॉक उसी दिन पहुँच गया)।");
+  p(R("(.+?): godown stock below zero \\((.+?)\\)\\. A dispatch may have the wrong depot, or an arrival is missing\\."),
+    m => m[1] + ": गोदाम स्टॉक शून्य से नीचे (" + m[2] + ")। हो सकता है किसी डिस्पैच का डिपो गलत हो, या कोई आवक छूट गई हो।");
+  p(R("The SAP stock of " + DD + " hasn't been uploaded yet, so this day can't be worked out\\."), m => m[1] + " का SAP स्टॉक अभी अपलोड नहीं हुआ, इसलिए इस दिन का हिसाब नहीं बन सकता।");
+  p(R("The book starts on " + DD + "\\.?"), m => "बुक " + m[1] + " से शुरू होती है।");
+  p(R("No dealer balances at (.+?) on this day\\."), m => "इस दिन " + dep(m[1]) + " में कोई डीलर बैलेंस नहीं।");
+  p(R("This page has loaded from " + DD + "\\. Load the days before it to see " + DD + "\\."), m => "यह पेज " + m[1] + " से लोड हुआ है। " + m[2] + " देखने के लिए उससे पहले के दिन लोड करें।");
+  // the sale register
+  p(R("(\\w+ \\d{4}): (\\d+) invoices, (\\d+) dealers, up to " + DD), m => dates(m[1]) + ": " + m[2] + " इनवॉइस, " + m[3] + " डीलर, " + m[4] + " तक");
+  p(R("Since the last upload: (\\d+) added(?: \\((\\d+) dated earlier than yesterday\\))?, (\\d+) changed, (\\d+) taken off\\."),
+    m => "पिछले अपलोड के बाद: " + m[1] + " जुड़े" + (m[2] ? " (" + m[2] + " बीते कल से पहले की तारीख के)" : "") + ", " + m[3] + " बदले, " + m[4] + " हटाए गए।");
+  p(R("(Added late|Added|Changed|Taken off): " + DD), m => ({ "Added late": "देर से जुड़ा", Added: "जुड़ा", Changed: "बदला", "Taken off": "हटाया गया" }[m[1]]) + ": " + m[2]);
+  p(R("invoice (\\S+)"), m => "इनवॉइस " + m[1]);
+  p(R("date " + DD + " → " + DD), m => "तारीख " + m[1] + " → " + m[2]);
+  p(R("([\\d,]+) → ([\\d,]+) bags"), m => m[1] + " → " + m[2] + " बैग");
+  p(R("Not matched to a product yet \\(Admin, under Setup → Products\\): (.+)"), m => "अभी किसी प्रोडक्ट से नहीं मिलाया (एडमिन, सेटअप → प्रोडक्ट में): " + m[1]);
+  p(R("(\\d+) lines without a date, invoice, dealer or quantity were left out\\."), m => "तारीख, इनवॉइस, डीलर या मात्रा के बिना " + m[1] + " लाइनें छोड़ दी गईं।");
+  p(R("The sale register is missing columns it needs: (.+)\\."), m => "सेल रजिस्टर में ज़रूरी कॉलम नहीं हैं: " + m[1] + "।");
+  p(R("(.+?) · (\\w+ \\d{4}): (\\d+) added, (\\d+) changed, (\\d+) taken off"), m => dates(m[1]) + " · " + dates(m[2]) + ": " + m[3] + " जुड़े, " + m[4] + " बदले, " + m[5] + " हटाए गए");
+  // checking the SAP figures
+  p(R("(\\d+) figures? needs? your check: compare each one with the bit of the screenshot next to it, then correct it or tap Matches\\."),
+    m => m[1] + " आँकड़े आपकी जाँच माँगते हैं: हर एक को बगल में स्क्रीनशॉट के हिस्से से मिलाएँ, फिर सुधारें या \"मेल खाता है\" टैप करें।");
+  p(R("This report is for " + DD + ", not today\\. Check the date\\."), m => "यह रिपोर्ट " + m[1] + " की है, आज की नहीं। तारीख जाँचें।");
+  p(R("The SAP stock of " + DD + " was already saved by (.+?) at (\\d+:\\d+)\\. Saving replaces it\\."), m => m[1] + " का SAP स्टॉक " + m[2] + " ने " + m[3] + " बजे पहले ही सेव किया था। सेव करने पर वह बदल जाएगा।");
+  p(R("row (.+)"), m => "लाइन " + m[1]);
+  p(R("Type (.+?)'s figures"), m => dep(m[1]) + " के आँकड़े टाइप करें");
+  p(R("Products add up to ([\\d.,-]+) = the total ✓"), m => "प्रोडक्ट का जोड़ " + m[1] + " = कुल ✓");
+  p(R("Products add up to ([\\d.,-]+), the total says ([\\d.,-]+)"), m => "प्रोडक्ट का जोड़ " + m[1] + ", कुल में लिखा है " + m[2]);
+  p(R("Products add up to ([\\d.,-]+)"), m => "प्रोडक्ट का जोड़ " + m[1]);
+  p(R("Expected between ([\\d.,-]+) and ([\\d.,-]+) from yesterday's stock, billing and transit\\."), m => "बीते कल के स्टॉक, बिलिंग और रास्ते के माल से " + m[1] + " और " + m[2] + " के बीच होना चाहिए।");
+  p(R("(.+?) \\(in transit\\)"), m => m[1] + " (रास्ते में)");
+  p(R("Spot check: (\\d+) answers? differed\\. Recorded\\."), m => "स्पॉट चेक: " + m[1] + " जवाब अलग निकले। दर्ज कर लिया।");
+  p(R("Save the SAP stock of " + DD), m => m[1] + " का SAP स्टॉक सेव करें");
+  p(/^Tap again to replace the saved figures$/, () => "सेव आँकड़े बदलने के लिए फिर टैप करें");
+  p(R("SAP stock of " + DD + " saved\\."), m => m[1] + " का SAP स्टॉक सेव हुआ।");
+  p(R("The screenshot at (.+)"), m => m[1] + " पर स्क्रीनशॉट");
+  // reports
+  p(R("(.+?): no audit since the book started"), m => dep(m[1]) + ": बुक शुरू होने के बाद कोई ऑडिट नहीं");
+  p(R("(.+?): last audit " + DD), m => dep(m[1]) + ": पिछला ऑडिट " + m[2]);
+  p(R("next due in (\\d+) days?"), m => "अगला " + m[1] + " दिन में");
+  p(/^due now$/, () => "अभी बाकी");
+  p(R("by (.+)"), m => m[1] + " ने");
+  p(R("(.+?) ([+−-][\\d,]+) bags"), m => m[1] + " " + m[2] + " बैग");
+  p(R("Audit saved: (.+?), " + DD), m => "ऑडिट सेव हुआ: " + dep(m[1]) + ", " + m[2]);
+  p(R("Saved\\. The difference from the worked-out stock shows on the day sheet once the SAP stock of " + DD + " is uploaded\\."), m => "सेव हुआ। " + m[1] + " का SAP स्टॉक अपलोड होने पर निकाले गए स्टॉक से अंतर दिन की शीट पर दिखेगा।");
+  p(R("That day hasn't been worked out (?:yet )?\\(its SAP stock is needed\\)\\."), () => "उस दिन का हिसाब अभी नहीं बना (उसका SAP स्टॉक चाहिए)।");
+  p(R("Downloaded the day sheet of " + DD + "\\."), m => m[1] + " की दिन की शीट डाउनलोड हुई।");
+  p(R("Downloaded (\\w+ \\d{4})\\."), m => dates(m[1]) + " डाउनलोड हुआ।");
+  p(R("No worked-out days in (\\w+ \\d{4})\\."), m => dates(m[1]) + " में कोई दिन का हिसाब नहीं बना।");
+  p(R("worked out ([\\d,]+)"), m => "निकाला गया " + m[1]);
+  p(R("(.+) bags counted"), m => m[1] + " के गिने बैग");
+  // setup
+  p(R("The book starts on the morning of " + DD + " with Transport Nagar (\\d+), Harrawala (\\d+), Doiwala (\\d+) dealer balances\\. Pasting new sheets and saving starts it again\\."),
+    m => "बुक " + m[1] + " की सुबह से शुरू होती है: ट्रांसपोर्ट नगर " + m[2] + ", हर्रावाला " + m[3] + ", डोईवाला " + m[4] + " डीलर बैलेंस के साथ। नई शीट पेस्ट करके सेव करने पर यह फिर से शुरू होती है।");
+  p(R("Copy the dealer rows from Excel: the name, then (.+) \\(a total at the end is fine\\)\\. Bags; minus = pendency, plus = advance\\."),
+    m => "एक्सेल से डीलर की लाइनें कॉपी करें: नाम, फिर " + m[1] + " (आखिर में कुल हो तो भी ठीक)। बैग; माइनस = पेंडेंसी, प्लस = एडवांस।");
+  p(R("(\\d+) rows read for (.+?)\\.(?: (\\d+) rows have a different number of figures: check them\\.)?"), m => dep(m[2]) + " के लिए " + m[1] + " लाइनें पढ़ी गईं।" + (m[3] ? " " + m[3] + " लाइनों में आँकड़ों की गिनती अलग है: उन्हें जाँचें।" : ""));
+  p(R("(Transport Nagar|Harrawala|Doiwala): (\\d+) dealers?"), m => dep(m[1]) + ": " + m[2] + " डीलर");
+  p(R("total (.+)"), m => "कुल " + m[1]);
+  p(R("Not in SAP's list: keep as (.+)"), m => "SAP की सूची में नहीं: " + m[1] + " ही रखें");
+  p(R("Not pasted: (.+?)\\. Their dealers start at zero\\."), m => "पेस्ट नहीं हुई: " + DEPS(m[1]) + "। इनके डीलर शून्य से शुरू होंगे।");
+  p(R("Tap again to start the book on " + DD), m => m[1] + " से बुक शुरू करने के लिए फिर टैप करें");
+  p(R("The book starts on " + DD), m => "बुक " + m[1] + " से शुरू होती है");
+  p(R("Looks like (.+)\\?"), m => "क्या यह " + m[1] + " है?");
+  p(R("(Transport Nagar|Harrawala|Doiwala) ✓"), m => dep(m[1]) + " ✓");
+  p(R("SAP dealer for (.+)"), m => m[1] + " का SAP डीलर");
+  p(R("Product for (.+)"), m => m[1] + " का प्रोडक्ट");
+  p(R("(.+) capacity MT"), m => dep(m[1]) + " क्षमता MT");
+  p(R("Counted (\\d+) orders over (\\d+) days\\."), m => m[2] + " दिनों के " + m[1] + " ऑर्डर गिने।");
+  p(R("Couldn't finish: (.+?)\\. Nothing is lost; try again\\."), m => "पूरा नहीं हो सका: " + m[1] + "। कुछ खोया नहीं; फिर कोशिश करें।");
+  p(R("Tap again to count from " + DD), m => m[1] + " से गिनने के लिए फिर टैप करें");
+  p(R("Can now open Stock: (.+)"), m => "अब स्टॉक खोल सकते हैं: " + m[1]);
+  p(R("Can no longer open Stock: (.+)"), m => "अब स्टॉक नहीं खोल सकते: " + m[1]);
+  p(R("Reading the depots… (\\d+)%"), m => "डिपो पढ़े जा रहे हैं… " + m[1] + "%");
+  p(R("Loading the reader… (\\d+)%"), m => "पढ़ने वाला लोड हो रहा है… " + m[1] + "%");
+  p(R("Done (\\d+)%"), m => "हो गया " + m[1] + "%");
+
   /* ---- sentences with bold parts ---- */
   b(/^Fields marked \* are required\. The rest can be added later\.$/, () => '<span class="req">*</span> वाले खाने ज़रूरी हैं। बाकी बाद में भी भर सकते हैं।');
   b(/^It leaves the queue but stays in the records, the Summary and Excel as Cancelled\. If it was a mistake, open the order and set Mark as back\.$/,
@@ -1172,7 +1282,186 @@
   "That dealer is already in the list.": "यह डीलर पहले से सूची में है।",
   "The database refused this change. Reload the page and try again; if it happens again, tell your Admin.": "डेटाबेस ने यह बदलाव नहीं माना। पेज रीलोड करके फिर कोशिश करें; फिर भी हो तो एडमिन को बताएँ।",
   "The dashboard is under maintenance, so changes are paused. Try again when it's back.": "डैशबोर्ड पर मेंटेनेंस चल रहा है, इसलिए बदलाव रुके हुए हैं। वापस चालू होने पर फिर कोशिश करें।",
-  "Someone deleted this order a moment ago. Nothing was changed.": "किसी ने अभी-अभी यह ऑर्डर मिटा दिया। कुछ नहीं बदला।"
+  "Someone deleted this order a moment ago. Nothing was changed.": "किसी ने अभी-अभी यह ऑर्डर मिटा दिया। कुछ नहीं बदला।",
+  "Daily Stock Book": "दैनिक स्टॉक बुक",
+  "Daily stock book": "दैनिक स्टॉक बुक",
+  "Transport Nagar · Harrawala · Doiwala": "ट्रांसपोर्ट नगर · हर्रावाला · डोईवाला",
+  "Morning upload": "सुबह का अपलोड",
+  "Day sheet": "दिन की शीट",
+  "Reports": "रिपोर्ट",
+  "Setup": "सेटअप",
+  "Every morning by 11:00: the sale register and the SAP stock screenshot. The day sheet works out everything else.": "हर सुबह 11:00 बजे तक: सेल रजिस्टर और SAP स्टॉक का स्क्रीनशॉट। बाकी सब दिन की शीट खुद निकाल लेती है।",
+  "1 · Sale register": "1 · सेल रजिस्टर",
+  "2 · SAP stock": "2 · SAP स्टॉक",
+  "The Excel file from SAP with every invoice of the month so far. Upload it first: the stock check uses yesterday's billing.": "SAP की एक्सेल फ़ाइल, जिसमें इस महीने अब तक का हर इनवॉइस है। इसे पहले अपलोड करें: स्टॉक की जाँच में बीते कल की बिलिंग लगती है।",
+  "Choose the sale register": "सेल रजिस्टर चुनें",
+  "Sale register file": "सेल रजिस्टर फ़ाइल",
+  "The stock screenshot from the central MIS, as it came (forwarded on WhatsApp is fine; not a photo of a screen). It is read on this device; the picture is kept with the day for the Admin.": "सेंट्रल MIS से आया स्टॉक स्क्रीनशॉट, जैसा आया वैसा ही (WhatsApp पर फ़ॉरवर्ड किया हुआ चलेगा; स्क्रीन की फ़ोटो नहीं)। इसे इसी डिवाइस पर पढ़ा जाता है; तस्वीर एडमिन के लिए उस दिन के साथ रखी जाती है।",
+  "Choose the screenshot": "स्क्रीनशॉट चुनें",
+  "SAP stock screenshot": "SAP स्टॉक स्क्रीनशॉट",
+  "Type the figures instead": "इसके बजाय आँकड़े टाइप करें",
+  "Today's upload is done": "आज का अपलोड हो गया",
+  "Today's upload isn't complete": "आज का अपलोड पूरा नहीं हुआ",
+  "Sale register: not uploaded yet": "सेल रजिस्टर: अभी अपलोड नहीं हुआ",
+  "Reading the sale register…": "सेल रजिस्टर पढ़ा जा रहा है…",
+  "Save the sale register": "सेल रजिस्टर सेव करें",
+  "Sale register saved.": "सेल रजिस्टर सेव हुआ।",
+  "Sale register saved": "सेल रजिस्टर सेव हुआ",
+  "The first upload for this month.": "इस महीने का पहला अपलोड।",
+  "Same as the last upload: nothing new.": "पिछले अपलोड जैसा ही: कुछ नया नहीं।",
+  "No invoices for Transport Nagar, Harrawala or Doiwala in this file.": "इस फ़ाइल में ट्रांसपोर्ट नगर, हर्रावाला या डोईवाला का कोई इनवॉइस नहीं है।",
+  "This doesn't look like the sale register: there is no BILLING DATE column.": "यह सेल रजिस्टर नहीं लगता: इसमें BILLING DATE कॉलम नहीं है।",
+  "Couldn't read that file. Check your internet connection (the Excel reader loads from the web) and try again.": "वह फ़ाइल पढ़ी नहीं जा सकी। इंटरनेट कनेक्शन जाँचें (एक्सेल पढ़ने वाला वेब से लोड होता है) और फिर कोशिश करें।",
+  "You can view Stock but not upload. Ask the Admin.": "आप स्टॉक देख सकते हैं, पर अपलोड नहीं कर सकते। एडमिन से कहें।",
+  "You can view Stock but not upload.": "आप स्टॉक देख सकते हैं, पर अपलोड नहीं कर सकते।",
+  "Not allowed. Ask the Admin to put you on the Stock list.": "अनुमति नहीं है। एडमिन से कहें कि आपको स्टॉक की सूची में जोड़ें।",
+  "Reading the screenshot…": "स्क्रीनशॉट पढ़ा जा रहा है…",
+  "Loading the reader…": "पढ़ने वाला लोड हो रहा है…",
+  "Reading the depots…": "डिपो पढ़े जा रहे हैं…",
+  "Couldn't find the table in this picture. Use the screenshot as it came (not a photo of a screen), or type the figures.": "इस तस्वीर में टेबल नहीं मिली। जैसा आया वैसा स्क्रीनशॉट इस्तेमाल करें (स्क्रीन की फ़ोटो नहीं), या आँकड़े टाइप करें।",
+  "The reader didn't load. Check your internet connection and try again, or type the figures.": "पढ़ने वाला लोड नहीं हुआ। इंटरनेट कनेक्शन जाँचकर फिर कोशिश करें, या आँकड़े टाइप करें।",
+  "Couldn't read this picture. Try again, or type the figures.": "यह तस्वीर पढ़ी नहीं जा सकी। फिर कोशिश करें, या आँकड़े टाइप करें।",
+  "Stock report of (opening of this day)": "स्टॉक रिपोर्ट की तारीख (इस दिन का शुरुआती स्टॉक)",
+  "Every figure passed the checks.": "हर आँकड़ा जाँच में ठीक निकला।",
+  "Type each depot's closing stock and the row's Total Stock, exactly as in the screenshot.": "हर डिपो का क्लोज़िंग स्टॉक और उस लाइन का Total Stock ठीक वैसा ही टाइप करें जैसा स्क्रीनशॉट में है।",
+  "This depot's row wasn't found in the screenshot. Type it, or choose a clearer screenshot.": "इस डिपो की लाइन स्क्रीनशॉट में नहीं मिली। इसे टाइप करें, या साफ़ स्क्रीनशॉट चुनें।",
+  "Closing stock (MT)": "क्लोज़िंग स्टॉक (MT)",
+  "In transit (MT)": "रास्ते में (MT)",
+  "Total Stock": "कुल स्टॉक",
+  "Total Transit": "कुल रास्ते में",
+  "Couldn't read this figure.": "यह आँकड़ा पढ़ा नहीं जा सका।",
+  "Not sure this was read right.": "पक्का नहीं कि यह सही पढ़ा गया।",
+  "Type the figure from the screenshot.": "स्क्रीनशॉट से आँकड़ा टाइप करें।",
+  "The products don't add up to the photo's total: one of these figures, or the total, was read wrong.": "प्रोडक्ट जोड़ने पर फ़ोटो का कुल नहीं आता: इनमें से कोई आँकड़ा, या कुल, गलत पढ़ा गया।",
+  "Doesn't fit yesterday's stock and billing.": "बीते कल के स्टॉक और बिलिंग से मेल नहीं खाता।",
+  "Your spot-check answer differs from what was read. Look at this figure again.": "आपका स्पॉट-चेक जवाब पढ़े गए आँकड़े से अलग है। यह आँकड़ा फिर से देखें।",
+  "Matches the screenshot": "स्क्रीनशॉट से मेल खाता है",
+  "Check the highlighted figures first.": "पहले हाइलाइट किए आँकड़े जाँचें।",
+  "Each depot's products must add up to its Total Stock.": "हर डिपो के प्रोडक्ट जोड़कर उसका Total Stock आना चाहिए।",
+  "Spot check: type these figures from the screenshot.": "स्पॉट चेक: ये आँकड़े स्क्रीनशॉट से टाइप करें।",
+  "Spot check": "स्पॉट चेक",
+  "Without looking at the boxes above, type what the screenshot shows.": "ऊपर के खानों को देखे बिना, स्क्रीनशॉट में जो दिख रहा है वह टाइप करें।",
+  "Check my answers": "मेरे जवाब जाँचें",
+  "Spot check passed ✓": "स्पॉट चेक पास ✓",
+  "All figures typed.": "सारे आँकड़े टाइप हो गए।",
+  "Pick the report's date.": "रिपोर्ट की तारीख चुनें।",
+  "All three depots are needed.": "तीनों डिपो ज़रूरी हैं।",
+  "SAP stock saved": "SAP स्टॉक सेव हुआ",
+  "That date is in the future.": "वह तारीख आगे की है।",
+  "Opening and closing of each depot and each dealer for the day you pick.": "चुने हुए दिन के लिए हर डिपो और हर डीलर का शुरुआती और क्लोज़िंग।",
+  "Figures in": "आँकड़े",
+  "The book hasn't started yet.": "बुक अभी शुरू नहीं हुई है।",
+  "The book hasn't started yet. Under Setup, pick the starting day and paste each depot's dealer sheet of that morning.": "बुक अभी शुरू नहीं हुई है। सेटअप में शुरुआती दिन चुनें और उस सुबह की हर डिपो की डीलर शीट पेस्ट करें।",
+  "The book hasn't started yet. The Admin sets the starting day under Setup.": "बुक अभी शुरू नहीं हुई है। एडमिन सेटअप में शुरुआती दिन तय करते हैं।",
+  "Some SAP product names aren't matched to your products yet: see Setup → Products.": "SAP के कुछ प्रोडक्ट नाम अभी आपके प्रोडक्ट से नहीं मिलाए गए: सेटअप → प्रोडक्ट देखें।",
+  "An earlier day": "पहले का दिन",
+  "Load earlier days": "पहले के दिन लोड करें",
+  "See the screenshot": "स्क्रीनशॉट देखें",
+  "No screenshot was kept for this day.": "इस दिन का कोई स्क्रीनशॉट नहीं रखा गया।",
+  "Couldn't load it. Check your connection.": "लोड नहीं हो सका। कनेक्शन जाँचें।",
+  "Adds up": "हिसाब मिलता है",
+  "So far": "अब तक",
+  "Godown stock (arrivals count once the day closes)": "गोदाम स्टॉक (आवक दिन बंद होने पर जुड़ती है)",
+  "Opening": "शुरुआती",
+  "Open": "शुरुआती",
+  "Billed": "बिल हुआ",
+  "Arrived": "आया",
+  "Arr.": "आया",
+  "Closing": "क्लोज़िंग",
+  "Disp.": "डिस्पैच",
+  "Total": "कुल",
+  "Opening + billed − dispatched = closing. Plus is advance (billed, not lifted yet); minus is pendency (lifted ahead of billing). Tap a dealer for products.": "शुरुआती + बिल हुआ − डिस्पैच = क्लोज़िंग। प्लस एडवांस है (बिल हुआ, अभी उठा नहीं); माइनस पेंडेंसी है (बिलिंग से पहले उठा लिया)। प्रोडक्ट देखने के लिए डीलर पर टैप करें।",
+  "Search a dealer": "डीलर खोजें",
+  "No dealer matches.": "कोई डीलर नहीं मिला।",
+  "not matched to a SAP dealer": "किसी SAP डीलर से नहीं मिलाया गया",
+  "dispatched before dealer-wise counting": "डीलर-वार गिनती शुरू होने से पहले डिस्पैच",
+  "Dispatches not counted by dealer": "डीलर-वार न गिने गए डिस्पैच",
+  "Downloads, the physical audit every 15 days, adjustments and changes in the sale register.": "डाउनलोड, हर 15 दिन का फ़िज़िकल ऑडिट, एडजस्टमेंट और सेल रजिस्टर में बदलाव।",
+  "Download": "डाउनलोड",
+  "Excel files of a day sheet, or of a whole month by dealer.": "एक दिन की शीट, या डीलर-वार पूरे महीने की एक्सेल फ़ाइलें।",
+  "Day sheet of": "दिन की शीट",
+  "Month by dealer": "डीलर-वार महीना",
+  "Download the day sheet": "दिन की शीट डाउनलोड करें",
+  "Download the month": "महीना डाउनलोड करें",
+  "The file is ready. Excel downloads work on your real site; they're blocked inside this preview.": "फ़ाइल तैयार है। एक्सेल डाउनलोड आपकी असली साइट पर चलते हैं; इस प्रीव्यू में बंद हैं।",
+  "The Excel maker didn't load. Check your connection.": "एक्सेल बनाने वाला लोड नहीं हुआ। कनेक्शन जाँचें।",
+  "Loading the earlier days…": "पहले के दिन लोड हो रहे हैं…",
+  "Physical audit": "फ़िज़िकल ऑडिट",
+  "Every 15 days per depot. Enter the bags counted that morning; the difference from the worked-out godown stock is kept with a reason, and the depot carries on from the count.": "हर डिपो में हर 15 दिन। उस सुबह गिने गए बैग भरें; निकाले गए गोदाम स्टॉक से अंतर कारण के साथ रखा जाता है, और डिपो उसी गिनती से आगे चलता है।",
+  "Counted on the morning of": "इस दिन सुबह गिना",
+  "Reason for any difference": "अंतर का कारण",
+  "e.g. 12 torn bags, loading shortage": "जैसे 12 फटे बैग, लोडिंग में कमी",
+  "Save audit": "ऑडिट सेव करें",
+  "Pick the date.": "तारीख चुनें।",
+  "Enter the bags counted.": "गिने गए बैग भरें।",
+  "There is a difference: write the reason.": "अंतर है: कारण लिखें।",
+  "difference on the day sheet": "अंतर दिन की शीट पर",
+  "matched": "मेल खाया",
+  "Adjustments": "एडजस्टमेंट",
+  "Only the Admin. A correction to a dealer's balance or a depot's godown stock on a day, with a reason. Everyone sees it on the day sheet.": "केवल एडमिन। किसी दिन किसी डीलर के बैलेंस या डिपो के गोदाम स्टॉक में सुधार, कारण के साथ। यह सबको दिन की शीट पर दिखता है।",
+  "Adjust": "एडजस्ट करें",
+  "godown stock": "गोदाम स्टॉक",
+  "Bags (+ adds, − takes off)": "बैग (+ जोड़ता है, − घटाता है)",
+  "Save adjustment": "एडजस्टमेंट सेव करें",
+  "No adjustments.": "कोई एडजस्टमेंट नहीं।",
+  "Enter the date and the bags.": "तारीख और बैग भरें।",
+  "Write the reason.": "कारण लिखें।",
+  "Adjustment saved": "एडजस्टमेंट सेव हुआ",
+  "Adjustment removed": "एडजस्टमेंट हटाया गया",
+  "Couldn't remove it.": "हटाया नहीं जा सका।",
+  "Changes in the sale register": "सेल रजिस्टर में बदलाव",
+  "Invoices that were added late, changed or taken off in SAP after an earlier upload. The days they belong to are worked out again by themselves.": "पिछले अपलोड के बाद SAP में देर से जुड़े, बदले या हटाए गए इनवॉइस। जिन दिनों के ये हैं, उनका हिसाब अपने-आप फिर से बनता है।",
+  "No changes in the last 45 days.": "पिछले 45 दिनों में कोई बदलाव नहीं।",
+  "The old ledger": "पुराना लेजर",
+  "The stock ledger used until this book started stays available to look things up.": "इस बुक के शुरू होने तक इस्तेमाल हुआ स्टॉक लेजर कुछ देखने के लिए उपलब्ध रहता है।",
+  "Open the old ledger": "पुराना लेजर खोलें",
+  "Only the Admin. The starting day and dealer balances, how SAP's names match yours, the 11:00 reminder, capacity and who can open this page.": "केवल एडमिन। शुरुआती दिन और डीलर बैलेंस, SAP के नाम आपके नामों से कैसे मिलते हैं, 11:00 का रिमाइंडर, क्षमता और यह पेज कौन खोल सकता है।",
+  "Starting day and dealer balances": "शुरुआती दिन और डीलर बैलेंस",
+  "The book starts on the morning of": "बुक इस दिन सुबह से शुरू होती है",
+  "Dealer sheet of": "डीलर शीट",
+  "Read the pasted rows": "पेस्ट की गई लाइनें पढ़ें",
+  "Save the start and dealer balances": "शुरुआत और डीलर बैलेंस सेव करें",
+  "Pick the starting day.": "शुरुआती दिन चुनें।",
+  "Tap again to save anyway": "फिर भी सेव करने के लिए फिर टैप करें",
+  "Pick the starting day, then paste each depot's dealer sheet of that morning (minus = pendency, plus = advance). Upload that day's SAP stock on Morning upload too.": "शुरुआती दिन चुनें, फिर उस सुबह की हर डिपो की डीलर शीट पेस्ट करें (माइनस = पेंडेंसी, प्लस = एडवांस)। उस दिन का SAP स्टॉक भी सुबह के अपलोड में अपलोड करें।",
+  "No SAP dealer spelt like this: pick one if it's the same dealer.": "इस स्पेलिंग का कोई SAP डीलर नहीं: अगर वही डीलर है तो चुन लें।",
+  "all zero": "सब शून्य",
+  "Which of your products each SAP name is. Pre-filled with the best match; check once, and again only when a new product appears.": "SAP का हर नाम आपका कौन-सा प्रोडक्ट है। सबसे करीबी मिलान पहले से भरा है; एक बार जाँच लें, और फिर तभी जब कोई नया प्रोडक्ट आए।",
+  "SAP stock screenshot column": "SAP स्टॉक स्क्रीनशॉट का कॉलम",
+  "Sale register product": "सेल रजिस्टर का प्रोडक्ट",
+  "Not one of ours": "हमारा नहीं",
+  "Save products": "प्रोडक्ट सेव करें",
+  "Products saved": "प्रोडक्ट सेव हुए",
+  "Which SAP dealer each dashboard name is, so dispatches and billing land on the same dealer. Names spelt the same match by themselves.": "डैशबोर्ड का हर नाम कौन-सा SAP डीलर है, ताकि डिस्पैच और बिलिंग एक ही डीलर पर जाएँ। एक जैसी स्पेलिंग वाले नाम अपने-आप मिल जाते हैं।",
+  "No dashboard dealer names yet.": "अभी डैशबोर्ड पर कोई डीलर नाम नहीं।",
+  "matched by its spelling": "स्पेलिंग से मिला",
+  "not matched yet": "अभी नहीं मिलाया",
+  "Not matched": "नहीं मिलाया",
+  "Save dealers": "डीलर सेव करें",
+  "Dealers saved": "डीलर सेव हुए",
+  "11:00 reminder": "11:00 का रिमाइंडर",
+  "If the morning upload isn't done by 11:00, this person gets an email and your Brief shows it.": "अगर सुबह का अपलोड 11:00 बजे तक नहीं हुआ, तो इस व्यक्ति को ईमेल जाता है और आपके ब्रीफ़ में दिखता है।",
+  "Morning upload done by": "सुबह का अपलोड करने वाले",
+  "Nobody (Brief only)": "कोई नहीं (सिर्फ़ ब्रीफ़)",
+  "Physical audit every (days)": "फ़िज़िकल ऑडिट हर (दिन)",
+  "Depot capacity": "डिपो क्षमता",
+  "What each godown can hold. The day sheet warns when the godown stock gets near it.": "हर गोदाम में कितना आ सकता है। गोदाम स्टॉक इसके करीब पहुँचने पर दिन की शीट चेतावनी देती है।",
+  "Transport Nagar (MT)": "ट्रांसपोर्ट नगर (MT)",
+  "Harrawala (MT)": "हर्रावाला (MT)",
+  "Doiwala (MT)": "डोईवाला (MT)",
+  "Warn from percent full": "चेतावनी, प्रतिशत भरने पर",
+  "Who can open Stock": "स्टॉक कौन खोल सकता है",
+  "Only the people ticked here, and the Admin, can open this page or read its figures; the database refuses everyone else. Of those ticked, everyone except Viewers can do the morning upload and audits.": "केवल यहाँ टिक किए लोग और एडमिन यह पेज खोल सकते हैं या इसके आँकड़े पढ़ सकते हैं; बाकी सबको डेटाबेस मना कर देता है। टिक किए लोगों में व्यूअर को छोड़कर सभी सुबह का अपलोड और ऑडिट कर सकते हैं।",
+  "morning upload and audits": "सुबह का अपलोड और ऑडिट",
+  "Dispatches counted dealer-wise": "डीलर-वार गिने गए डिस्पैच",
+  "Dispatches marked on the dashboard are counted by dealer for each day. If the starting day is before this version was uploaded, count them again from the orders once.": "डैशबोर्ड पर डिस्पैच किए गए ऑर्डर हर दिन डीलर-वार गिने जाते हैं। अगर शुरुआती दिन इस वर्ज़न के अपलोड से पहले का है, तो ऑर्डर से एक बार फिर गिनें।",
+  "Count dispatches again from the orders": "ऑर्डर से डिस्पैच फिर से गिनें",
+  "Set the starting day first.": "पहले शुरुआती दिन तय करें।",
+  "Reading the orders…": "ऑर्डर पढ़े जा रहे हैं…",
+  "Preview: use a sample register": "प्रीव्यू: सैंपल रजिस्टर इस्तेमाल करें",
+  "Preview: use a sample screenshot": "प्रीव्यू: सैंपल स्क्रीनशॉट इस्तेमाल करें",
+  "Opening only": "केवल शुरुआती",
+  "Waiting for SAP": "SAP का इंतज़ार"
   });
 
   window.DHSHindi = { set, add, tr: s => tr(s), get on() { return on; } };

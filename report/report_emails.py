@@ -9,6 +9,9 @@ settings an Admin keeps on the dashboard (Team page -> Report emails) and sends 
   from the 1st of the month until then (DHS_Contacts_YYYY-MM.xlsx). It grows through the month and starts
   afresh on the 1st.
 Each email has its own on/off switch and its own list of recipients.
+- Stock upload reminder (30 Nov 2026): once a day after 11:00, if the morning upload of the Daily Stock Book (the sale
+  register and the SAP stock) isn't done, a short email to the person the Admin picked on Stock -> Setup. It says only
+  what is missing, never any figures.
 Test runs (started by hand with "Run workflow") send all three emails at once with [TEST] in the subject
 and don't change what's due.
 
@@ -203,6 +206,10 @@ class FirestoreData:
         snap = self.db.collection("config").document("report").get()
         return snap.to_dict() if snap.exists else {}
 
+    def doc(self, col, doc_id):
+        snap = self.db.collection(col).document(doc_id).get()
+        return snap.to_dict() if snap.exists else None
+
     def save_report_settings(self, fields):
         self.db.collection("config").document("report").set(fields, merge=True)
 
@@ -393,6 +400,38 @@ everything since the 1st, so you can save it over yesterday's copy. It starts af
     return make_email(subject, body, d["recipients"], [(f"DHS_Contacts_{month}.xlsx", contacts_workbook(lst))]), len(lst)
 
 
+# ---------- the Daily Stock Book's 11:00 reminder (30 Nov 2026) ----------
+STOCK_DUE_HOUR = 11
+def ist_day_of(iso):
+    try: return datetime.fromisoformat(str(iso).replace("Z", "+00:00")).astimezone(IST).strftime("%Y-%m-%d")
+    except Exception: return ""
+
+def stock_reminder(data, now, cfg):
+    """Returns (email or None, fields to save). Checked once a day, on the first run after 11:00 India time."""
+    today = now.strftime("%Y-%m-%d")
+    if now.hour < STOCK_DUE_HOUR or cfg.get("lastStockRemind") == today: return None, {}
+    setup = data.doc("bookConfig", "setup") or {}
+    to, start = setup.get("remind"), setup.get("start")
+    if not to or not start or today < start: return None, {"lastStockRemind": today}
+    last_month = (now.replace(day=1) - timedelta(days=1)).strftime("%Y-%m")
+    regs = [data.doc("bookSales", m) for m in (now.strftime("%Y-%m"), last_month)]
+    missing = []
+    if not any(r and ist_day_of(r.get("at")) == today for r in regs): missing.append("the sale register (SAP's Excel file of this month's invoices)")
+    if not data.doc("bookSap", today): missing.append("the SAP stock screenshot from the central MIS")
+    if not missing: return None, {"lastStockRemind": today, "lastStockRemindResult": "Done on time"}
+    body = f"""Good morning,
+
+Today's stock upload on the DHS Logistics dashboard isn't done yet. Still to upload:
+""" + "".join(f"  - {m}\n" for m in missing) + f"""
+It was due by {STOCK_DUE_HOUR}:00. Open the dashboard, go to Stock -> Morning upload, and upload {"them" if len(missing) > 1 else "it"}. The Admin's
+Brief shows the same until it's done.
+
+{FOOTER.replace("An Admin can change who gets this email, and when, on the dashboard under Settings -> Team & emails.", "The Admin picks who gets this reminder on Stock -> Setup.")}
+"""
+    msg = make_email(f"DHS Logistics: today's stock upload is due ({now.strftime('%d %b')})", body, [to], [])
+    return msg, {"lastStockRemind": today, "lastStockRemindResult": "Reminded " + to + ": " + ", ".join("register" if "register" in m else "SAP stock" for m in missing) + " missing"}
+
+
 # ---------- the run ----------
 def run(data, now=None, test=False, send=None):
     """Send whatever is due. Returns a list of what was sent (for the log and tests)."""
@@ -455,6 +494,16 @@ def run(data, now=None, test=False, send=None):
     elif not test and now >= due_daily and cfg.get("lastDailyDate") != today:
         fields["lastDailyDate"] = today
         fields["lastDailyResult"] = "Skipped: " + ("switched off" if not d["on"] else "no recipients on the list")
+
+    # The Daily Stock Book's 11:00 reminder (never on test runs; a problem here never stops the emails above)
+    if not test:
+        try:
+            msg, f2 = stock_reminder(data, now, cfg)
+            if msg:
+                send(msg); done.append(("stock reminder", 0, list(msg["To"].split(", "))))
+            fields.update(f2)
+        except Exception as e:
+            print("Stock reminder not checked:", repr(e))
 
     data.save_report_settings(fields)
     print("Sent:" if done else "Nothing due.", done)

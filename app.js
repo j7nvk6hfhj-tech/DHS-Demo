@@ -394,17 +394,24 @@ function orderWrite(id, before, upd){
         b.set(fsDoc(fdb, "stockDeleted", "ord_" + id + "_" + Date.now()), { ...was, by: before.dispatchedBy || "", deletedAt: at, deletedBy: by,
           why: upd === null ? "Order deleted on the dashboard" : upd.mark === "Cancelled" ? "Order cancelled on the dashboard" : "Dispatch undone on the dashboard" });
     }
-    // the day's dispatched bags by depot: the old line off, the new one on
+    // the day's dispatched bags by depot, and by depot and dealer (30 Nov 2026, for the Daily Stock Book): the old line
+    // off, the new one on
     const counts = new Map();
     for (const [l, sg] of [[was, -1], [now, 1]]) {
       if (!l || !stockOpen(l.date)) continue;
-      const c = counts.get(l.date) || {}; counts.set(l.date, c);
-      for (const [k, n] of Object.entries(l.items)) { c[l.godown] = c[l.godown] || {}; c[l.godown][k] = (c[l.godown][k] || 0) + sg * n; }
+      const c = counts.get(l.date) || { t: {}, d: {} }; counts.set(l.date, c);
+      const dn = l.dealer || "—";
+      for (const [k, n] of Object.entries(l.items)) {
+        c.t[l.godown] = c.t[l.godown] || {}; c.t[l.godown][k] = (c.t[l.godown][k] || 0) + sg * n;
+        const dd = ((c.d[l.godown] = c.d[l.godown] || {})[dn] = c.d[l.godown][dn] || {}); dd[k] = (dd[k] || 0) + sg * n;
+      }
     }
     for (const [day, c] of counts) {
-      const inc = {};
-      for (const [g, it] of Object.entries(c)) for (const [k, n] of Object.entries(it)) if (n) (inc[g] = inc[g] || {})[k] = increment(n);
-      if (Object.keys(inc).length) { b.set(fsDoc(fdb, "dispday", day), { ...inc, date: day, at: Date.now(), by }, { merge: true }); extra++; }
+      const inc = {}, dinc = {};
+      for (const [g, it] of Object.entries(c.t)) for (const [k, n] of Object.entries(it)) if (n) (inc[g] = inc[g] || {})[k] = increment(n);
+      for (const [g, ds] of Object.entries(c.d)) for (const [dn, it] of Object.entries(ds)) for (const [k, n] of Object.entries(it))
+        if (n) (((dinc[g] = dinc[g] || {})[dn] = dinc[g][dn] || {})[k] = increment(n));
+      if (Object.keys(inc).length) { b.set(fsDoc(fdb, "dispday", day), { ...inc, ...(Object.keys(dinc).length ? { dealers: dinc } : {}), date: day, at: Date.now(), by }, { merge: true }); extra++; }
     }
     return extra ? b : null;
   };
@@ -445,21 +452,37 @@ function briefAlerts(){
   if (late.length) A.push({ title: `${late.length} order${late.length > 1 ? "s" : ""} waiting more than ${cfg.pendingHours} working hours`, act: "queue",
     lines: late.slice(0, 8).map(o => `${o.token ? ofDay(o) : fmtDay(o.day)} · ${o.dealer || "–"} · ${o.party || ""} · ${o.bags} bags · waiting ${hm(workMs(o.qAt, now))}`)
       .concat(late.length > 8 ? [`and ${late.length - 8} more`] : []) });
-  if (snap === null) { A.push({ amber: true, title: "Stock figures aren't here yet", lines: ["Press Bring up to date below, or open Stock once. After that the ledger keeps them up to date here."] }); return A; }
+  if (snap === null) { A.push({ amber: true, title: "Stock figures aren't here yet", lines: ["Press Bring up to date below, or open Stock once. After that Stock keeps them up to date here."] }); return A; }
   if (!snap) return A;
-  const ist = new Date(now + 19800000), hour = ist.getUTCHours() + ist.getUTCMinutes() / 60;
-  if (hour >= cfg.reportBy) {
+  const ist = new Date(now + 19800000), hour = ist.getUTCHours() + ist.getUTCMinutes() / 60, book = snap.book;
+  // the Daily Stock Book (30 Nov 2026): the morning upload, its checks, audits due, names to match
+  if (book) {
+    const v = book.verify && book.verify.date === today ? book.verify : null, reg = book.register, regToday = reg && istDay(Date.parse(reg.at)) === today;
+    if (hour >= cfg.reportBy && (!v || !regToday)) A.push({ title: "Morning upload not done", act: "stock", lines: [
+      v ? `SAP stock of today: uploaded by ${v.by}, ${fmtDT(Date.parse(v.at))}` : "SAP stock of today: not uploaded",
+      regToday ? `Sale register: uploaded ${fmtDT(Date.parse(reg.at))}` : "Sale register: not uploaded today" + (reg ? ` (last ${fmtDT(Date.parse(reg.at))})` : ""),
+      `Due by ${cfg.reportBy}:00` + (book.remind ? `. ${book.remind} does it.` : ".") + (snap.today !== today ? " (Stock hasn't been opened today.)" : "")] });
+    if (v && v.spot === false) A.push({ title: "This morning's spot check failed", act: "stock", lines: [`${v.by}'s spot-check answer differed from the figure about to be saved. It was looked at again before saving; check today's SAP stock against the screenshot on Stock → Day sheet.`] });
+    if (v && v.how === "typed") A.push({ amber: true, title: "This morning's SAP stock was typed by hand", lines: [`${v.by} typed every figure instead of uploading the screenshot, so no picture is kept. Ask for the screenshot and compare.`] });
+    else if (v && v.typedRows) A.push({ amber: true, title: "Part of this morning's SAP stock was typed by hand", lines: [`${v.by} typed ${v.typedRows} depot row${v.typedRows > 1 ? "s" : ""} the screenshot reading couldn't find. The screenshot is kept on Stock → Day sheet.`] });
+    if ((book.checks || []).length) A.push({ title: `${book.checks.length} stock check${book.checks.length > 1 ? "s" : ""} in the last 7 days`, act: "stock", lines: book.checks.slice(0, 8) });
+    if ((book.auditsDue || []).length) A.push({ amber: true, title: "Physical audit due", lines: book.auditsDue.map(x => x + ": count the godown and enter it on Stock → Reports.") });
+    if (book.unmatchedDash || book.unmatchedProd) A.push({ amber: true, title: "Names to match on Stock → Setup", act: "stock", lines: [
+      book.unmatchedDash ? `${book.unmatchedDash} dashboard dealer name${book.unmatchedDash > 1 ? "s" : ""} not matched to a SAP dealer: their dispatches don't reach their billing.` : "",
+      book.unmatchedProd ? `${book.unmatchedProd} SAP product name${book.unmatchedProd > 1 ? "s" : ""} not matched to your products: left out of the stock.` : ""].filter(Boolean) });
+  }
+  else if (hour >= cfg.reportBy) {
     const miss = ["TPN", "HAR", "DOI"].filter(g => (snap.reports || {})[g] !== today);
     if (miss.length) A.push({ title: `No SAP report today for ${miss.map(g => GNAME[g]).join(", ")}`, lines: [`Due by ${cfg.reportBy}:00, on Stock → Opening Balance.` + (snap.today !== today ? " (The ledger hasn't been opened today.)" : "")] });
   }
   const pend = pendingByDepot(), short = [];
   for (const g of ["TPN", "HAR", "DOI"]) for (const k of PORDER) {
     const need = pend[g][k] || 0, have = (((snap.stock || {})[g] || {})[k] || {}).phys || 0;
-    if (need > have) short.push(`${GNAME[g]} · ${PNAME[k]}: pending orders ${inr(need)} bags, physical stock ${inr(have)} (${inr(need - have)} short)`);
+    if (need > have) short.push(`${GNAME[g]} · ${PNAME[k]}: pending orders ${inr(need)} bags, ${book ? "godown" : "physical"} stock ${inr(have)} (${inr(need - have)} short)`);
   }
   for (const k of PORDER) {
     const need = ["TPN", "HAR", "DOI", ""].reduce((a, g) => a + (pend[g][k] || 0), 0), have = ["TPN", "HAR", "DOI"].reduce((a, g) => a + ((((snap.stock || {})[g] || {})[k] || {}).phys || 0), 0);
-    if (pend[""][k] && need > have) short.push(`All depots · ${PNAME[k]}: pending orders ${inr(need)} bags (${inr(pend[""][k])} with no depot yet), physical stock ${inr(have)}`);
+    if (pend[""][k] && need > have) short.push(`All depots · ${PNAME[k]}: pending orders ${inr(need)} bags (${inr(pend[""][k])} with no depot yet), ${book ? "godown" : "physical"} stock ${inr(have)}`);
   }
   if (short.length) A.push({ title: "Stock below pending orders", lines: short });
   const over = [];
@@ -503,8 +526,10 @@ function renderBrief(){
     + tile("Scheduled", inr(Sc.length), inr(bagsOf(Sc)) + " bags", "sch") + tile("Longest wait", P.length ? hm(oldest) : "–", "working hours");
   // stock by depot
   const pend = pendingByDepot(), sum = o => PORDER.reduce((a, k) => a + (o[k] || 0), 0);
+  const bk = snap && snap.book;
   $("briefStockNote").textContent = snap === undefined ? "Loading…" : !snap ? "No stock figures yet. Press Bring up to date." :
-    `As of ${fmtDT(snap.at)}${snap.today !== istDay(now) ? " (the ledger hasn't been opened today)" : ""}. Pending orders: pending and on hold, by their dispatch depot.` + (sum(pend[""]) ? ` ${inr(sum(pend[""]))} bags of pending orders have no depot yet.` : "");
+    `As of ${fmtDT(snap.at)}${snap.today !== istDay(now) ? " (Stock hasn't been opened today)" : ""}. ` + (bk ? (bk.status === "closed" ? `Closing of ${fmtDay(bk.day)}. ` : bk.status === "today" ? `Opening of ${fmtDay(bk.day)} (nothing live: today's dispatches count after 12 am). ` : `Closing of ${fmtDay(bk.day)} before its arrivals, which come with the next SAP stock. `) : "")
+    + `Pending orders: pending and on hold, by their dispatch depot.` + (sum(pend[""]) ? ` ${inr(sum(pend[""]))} bags of pending orders have no depot yet.` : "");
   $("briefStock").innerHTML = !snap ? "" : ["TPN", "HAR", "DOI"].map(g => {
     const st = (snap.stock || {})[g] || {}, sap = PORDER.reduce((a, k) => a + ((st[k] || {}).sap || 0), 0), ph = PORDER.reduce((a, k) => a + ((st[k] || {}).phys || 0), 0), pb = sum(pend[g]);
     const rep = (snap.reports || {})[g];
@@ -513,6 +538,18 @@ function renderBrief(){
   // this month's checks
   const gaps = (snap && snap.gaps) || [], cor = (snap && snap.corrections) || [], del = S.brief.deleted;
   const table = (head, rows) => `<div class="tscroll"><table><thead><tr>${head.map(h => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
+  if (bk) {
+    const v = bk.verify && bk.verify.date === istDay(now) ? bk.verify : null;
+    let hb = `<div><h4>This morning's upload</h4>` + (!v ? `<p class="hint">The SAP stock of today isn't uploaded yet.</p>`
+      : `<p class="hint">SAP stock checked by ${esc(v.by)} at ${esc(fmtDT(Date.parse(v.at)).split(", ")[1] || "")}: ${v.how === "photo" ? `${inr(v.flagged || 0)} figure${v.flagged === 1 ? "" : "s"} flagged, ${inr(v.corrected)} corrected` : "typed by hand"}, spot check ${v.spot == null ? "–" : v.spot ? "passed" : "failed"}.</p>`)
+      + (bk.register ? `<p class="hint">Sale register: uploaded ${esc(fmtDT(Date.parse(bk.register.at)))}, invoices up to ${esc(fmtDay(bk.register.upto))}.</p>` : "") + `</div>`;
+    hb += `<div><h4>Stock checks, last 7 days</h4>` + (!(bk.checks || []).length ? `<p class="hint">Every depot-day adds up: what arrived by the SAP stock fits the transit, and no godown stock is below zero.</p>`
+      : `<ul class="hint">${bk.checks.map(c => `<li>${esc(c)}</li>`).join("")}</ul>`) + `</div>`;
+    hb += `<div><h4>Adjustments (${cor.length})</h4>` + (!cor.length ? `<p class="hint">None this month.</p>`
+      : table(["Date", "Depot", "Adjusted", "Bags", "Reason", "By"], cor.map(c => `<tr><td>${fmtDay(c.date)}</td><td>${GNAME[c.godown] || ""}</td><td>${esc(c.what)}</td><td class="num">${signed(c.bags)}</td><td>${esc(c.reason || "")}</td><td>${esc(nameOf(c.by))}</td></tr>`))) + `</div>`;
+    $("briefChecks").innerHTML = hb;
+    return;
+  }
   let h = `<div><h4>Orders vs stock ledger</h4>` + (!snap ? `<p class="hint">Needs the stock figures.</p>` : !gaps.length ? `<p class="hint">Every depot-day matches: bags dispatched in orders = bags dispatched in the ledger.</p>`
     : table(["Date", "Depot", "Orders (bags)", "Ledger (bags)", "Entered by hand"], gaps.map(x => `<tr><td>${fmtDay(x.date)}</td><td>${GNAME[x.g]}</td><td class="num">${inr(x.orders)}</td><td class="num red">${inr(x.ledger)}</td><td class="num">${x.manual ? inr(x.manual) : ""}</td></tr>`))) + `</div>`;
   h += `<div><h4>Corrections (${cor.length})</h4>` + (!cor.length ? `<p class="hint">None this month.</p>`
@@ -528,7 +565,8 @@ async function openBrief(){
   if (live) S.brief.yday = live;
   else { try { const d = await getDoc(fsDoc(fdb, "daysum", yk)); S.brief.yday = d.exists() ? d.data() : null; } catch(e){ S.brief.yday = null; } }
   const m0 = istDay(Date.now()).slice(0, 7) + "-01T00:00:00+05:30", from = new Date(Date.parse(m0)).toISOString();
-  try { const q = await getDocs(query(fsCollection(fdb, "stockDeleted"), where("deletedAt", ">=", from))); S.brief.deleted = q.docs.map(d => d.data()).sort((a, b) => String(b.deletedAt).localeCompare(String(a.deletedAt))); }
+  if (S.brief.snap && S.brief.snap.book) S.brief.deleted = [];   // the Daily Stock Book has no deleted entries to show (30 Nov 2026)
+  else try { const q = await getDocs(query(fsCollection(fdb, "stockDeleted"), where("deletedAt", ">=", from))); S.brief.deleted = q.docs.map(d => d.data()).sort((a, b) => String(b.deletedAt).localeCompare(String(a.deletedAt))); }
   catch(e){ S.brief.deleted = null; }
   renderBrief();
 }
@@ -1216,7 +1254,9 @@ function renderReport(){
 }
 // Admin: a red note at the top when the report email job has stopped (GitHub switches scheduled jobs off on public
 // repositories after 60 days without an upload) or its last run failed. The job records every run in config/report.
-const JOB_STALE = 3 * 3600e3;
+// GitHub often runs its "every 30 minutes" schedules hours late when it is busy, so only a full day without any run
+// counts as stopped (25 Nov 2026; it was 3 hours, which showed the note on ordinary late days).
+const JOB_STALE = 24 * 3600e3;
 function renderJobWarn(){
   const el = $("jobWarn"); if (!el) return;
   const r = S.isAdmin ? S.report : null, at = r && r.lastCheckedAt;
@@ -1518,7 +1558,7 @@ async function checkStock(){
 // opened and kept while the dashboard is open (switching headings costs no reads). It keeps nothing on the device.
 function loadStockFrame(){
   const f = $("stockFrame"); if (!f) return null;
-  if (!f.dataset.on) { f.dataset.on = "1"; f.src = "stock.html"; }
+  if (!f.dataset.on) { f.dataset.on = "1"; f.src = "daybook.html"; }
   return f;
 }
 function openStockFrame(){
@@ -2293,7 +2333,7 @@ document.addEventListener("change", async e => {
 /* ---------- Refresh (next to "Live") ----------
    Loads the newer version if one has been uploaded since this page opened; otherwise reconnects every live list
    and reloads the Summary totals, without reloading the page. Change APP_VERSION with every upload. */
-const APP_VERSION = "2026-11-19";
+const APP_VERSION = "2026-11-30";
 async function refreshNow(){
   const b = $("refreshBtn"); if (!b || b.disabled || !S.me) return;
   b.disabled = true; b.classList.add("spin");
@@ -2311,7 +2351,7 @@ async function refreshNow(){
 }
 $("refreshBtn").addEventListener("click", refreshNow);
 $("briefLimitsBtn").addEventListener("click", () => { const f = $("briefLimits"); f.hidden = !f.hidden; if (!f.hidden) { renderBriefLimits(); $("bl-hours").focus(); } });
-$("briefStockBtn").addEventListener("click", () => { loadStockFrame(); toast("Opening the ledger in the background. The figures refresh here in a few seconds."); });
+$("briefStockBtn").addEventListener("click", () => { loadStockFrame(); toast("Opening Stock in the background. The figures refresh here in a few seconds."); });
 setInterval(() => { if (S.isAdmin) renderBrief(); }, 60000);   // waiting times and the 11 am check move on by themselves
 if (!configured) gate("setup");
 else { gate("loading"); onAuthStateChanged(auth, u => boot(u)); }
