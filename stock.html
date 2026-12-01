@@ -1696,11 +1696,12 @@ $("#impFile").addEventListener("change", importFile);
   // ---------- daily sheet: the depot's own paper layout (print and Excel) ----------
   // Godown stock (TPN, Harrawala, their combined difference, Doiwala, all 3) and the dealer closing balances,
   // with Transport Nagar and Harrawala merged into one TP+HARRAWALA table, as the depot keeps it on paper.
+  const P0 = { PPC: 'PPC', OPC43: 'OPC 43', SS: 'SS', WSS: 'WSS', BLACK: 'LPP/BLACK', OPC53: 'OPC 53' };   // the six from the start, named as on paper; added products use their short label
   const PAPER_DEALER = { BLACK: 'PPC BLACK', PPC: 'PPC', OPC53: 'OPC 53', OPC43: 'OPC', WSS: 'W.S', SS: 'S.S' };
   function dailyData(asOf) {
     const r = compute(asOf, 'TPN'), recs = recsAt(asOf), G = Object.fromEntries(GODOWNS.map((g) => [g.k, g]));
     const stock = [];   // {kind:'head'|'row'|'comb'|'gap', label, vals:[...], mt:bool}
-    const head = (label) => stock.push({ kind: 'head', label, vals: STOCK_ORDER.map((k) => P[k]).concat('TOTAL') });
+    const head = (label) => stock.push({ kind: 'head', label, vals: STOCK_ORDER.map((k) => P0[k] || DEALER_LABEL[k]).concat('TOTAL') });
     const row = (label, f, isMt, kind) => { const v = STOCK_ORDER.map(f); stock.push({ kind: kind || 'row', label, vals: v.concat(v.reduce((a, x) => a + x, 0)), mt: isMt }); };
     const block = (g) => {
       const s = stockFor(r.stock, g.k);
@@ -1737,7 +1738,7 @@ $("#impFile").addEventListener("change", importFile);
     });
     h += '</table></div>';
     D.dealers.forEach((t) => {
-      h += '<div class="pg"><h1>' + e(t.title) + ' · CLOSING BALANCE</h1><table class="dl"><tr class="hd"><th>DATE</th><th>Dealers</th>' + DEALER_ORDER.map((k) => '<th>' + PAPER_DEALER[k] + '</th>').join('') + '<th>TOTAL</th></tr>';
+      h += '<div class="pg"><h1>' + e(t.title) + ' · CLOSING BALANCE</h1><table class="dl"><tr class="hd"><th>DATE</th><th>Dealers</th>' + DEALER_ORDER.map((k) => '<th>' + (PAPER_DEALER[k] || DEALER_LABEL[k]) + '</th>').join('') + '<th>TOTAL</th></tr>';
       if (!t.rows.length) h += '<tr><td class="dt">' + toDMY(D.asOf) + '</td><td class="l">No balances</td>' + DEALER_ORDER.map(() => '<td></td>').join('') + '<td></td></tr>';
       t.rows.forEach((x, i) => { h += '<tr><td class="dt">' + (i === 0 ? toDMY(D.asOf) : '') + '</td><td class="l">' + e(x.name) + '</td>' + DEALER_ORDER.map((k) => '<td>' + sgn(x.it[k]) + '</td>').join('') + '<td><b>' + sgn(x.total) + '</b></td></tr>'; });
       h += '<tr class="tt"><td>TOTAL</td><td></td>' + DEALER_ORDER.map((k) => '<td>' + sgn(t.tot[k]) + '</td>').join('') + '<td>' + sgn(t.total) + '</td></tr>';
@@ -1754,7 +1755,7 @@ $("#impFile").addEventListener("change", importFile);
     ws1['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: STOCK_ORDER.length + 1 } }];
     X.utils.book_append_sheet(wb, ws1, 'Godown stock');
     D.dealers.forEach((t) => {
-      const a = [[t.title + ' · CLOSING BALANCE'], ['DATE', 'Dealers', ...DEALER_ORDER.map((k) => PAPER_DEALER[k]), 'TOTAL']];
+      const a = [[t.title + ' · CLOSING BALANCE'], ['DATE', 'Dealers', ...DEALER_ORDER.map((k) => (PAPER_DEALER[k] || DEALER_LABEL[k])), 'TOTAL']];
       t.rows.forEach((x, i) => a.push([i === 0 ? toDMY(D.asOf) : '', x.name, ...DEALER_ORDER.map((k) => x.it[k]), x.total]));
       a.push(['TOTAL', '', ...DEALER_ORDER.map((k) => t.tot[k]), t.total]);
       a.push(['TOTAL MT', '', ...DEALER_ORDER.map((k) => num2(t.tot[k] / 20)), num2(t.total / 20)]);
