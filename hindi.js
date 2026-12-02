@@ -366,8 +366,12 @@
   p(/^Physical stock: counted (.+); not yet (.+)$/, m => "फ़िज़िकल स्टॉक: गिने गए " + deps(m[1]) + "; अभी नहीं " + deps(m[2]));
   p(/^Physical stock not counted yet: (.+)\. Until it's counted, its physical stock is only worked out, so the check means little for it\.$/,
     m => "फ़िज़िकल स्टॉक अभी नहीं गिना: " + deps(m[1]) + "। गिनती होने तक इसका फ़िज़िकल स्टॉक सिर्फ़ निकाला हुआ है, इसलिए इसकी जाँच का मतलब कम है।");
+  const xsHi = t => "गोदाम में " + t.replace(/ in godown$/, "").replace(/([\d,]+) bags extra/g, "$1 बैग ज़्यादा").replace(/([\d,]+) bags short/g, "$1 बैग कम").replace(/ and /g, " और ");
+  p(/^Not explained: (.+ in godown)\. Physical − SAP doesn't equal the dealer balances\.$/, m => "हिसाब नहीं मिला: " + xsHi(m[1]) + "। फ़िज़िकल − SAP डीलर बैलेंस के बराबर नहीं है।");
   p(/^Not explained: ([\d,]+) bags\. Physical − SAP doesn't equal the dealer balances\.$/, m => "हिसाब नहीं मिला: " + m[1] + " बैग। फ़िज़िकल − SAP डीलर बैलेंस के बराबर नहीं है।");
-  const bagsHi = s => s.replace(/([+−-]?[\d,]+) bags (.+?) \(([\d.]+) MT\)/g, (_, n, pr, t) => n + " बैग " + pr + " (" + t + " MT)")
+  p(/^([+−-][\d,]+) (EXTRA|SHORT)$/, m => m[1] + (m[2] === "EXTRA" ? " ज़्यादा" : " कम"));
+  const bagsHi = s => s.replace(/ EXTRA in godown/g, " गोदाम में ज़्यादा").replace(/ SHORT in godown/g, " गोदाम में कम").replace(/ extra\b/g, " ज़्यादा").replace(/ short\b/g, " कम")
+    .replace(/([+−-]?[\d,]+) bags (.+?) \(([\d.]+) MT\)/g, (_, n, pr, t) => n + " बैग " + pr + " (" + t + " MT)")
     .replace(/Transport Nagar|Harrawala|Doiwala/g, dep);
   p(/^(TP \+ HARRAWALA TOGETHER|DOIWALA|TRANSPORT NAGAR|HARRAWALA): (.+?) not explained(?: \((.+)\))?\.$/,
     m => (m[1] === "TP + HARRAWALA TOGETHER" ? "TP + हर्रावाला मिलाकर" : dep(m[1])) + ": " + bagsHi(m[2]) + " का हिसाब नहीं मिला" + (m[3] ? " (" + bagsHi(m[3]) + ")" : "") + "।");

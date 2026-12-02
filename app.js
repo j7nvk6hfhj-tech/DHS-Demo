@@ -477,7 +477,7 @@ function briefAlerts(){
     else if (v && v.typedRows) A.push({ amber: true, title: "Part of this morning's SAP stock was typed by hand", lines: [`${v.by} typed ${v.typedRows} depot row${v.typedRows > 1 ? "s" : ""} the screenshot reading couldn't find. The screenshot is kept on Stock → Day sheet.`] });
     // the stock check (2 Dec 2026): physical − SAP should equal the dealer balances
     const sc = book.stockCheck && book.stockCheck.date === today ? book.stockCheck : null;
-    if (sc && sc.realBags) A.push({ title: `Stock check: ${inr(sc.realBags)} bags not explained`, act: "stock", lines: [...(sc.notes || []).filter(n => !/^CROSS-LIFT/.test(n)),
+    if (sc && sc.realBags) A.push({ title: sc.realText ? `Stock check: ${sc.realText}, not explained` : `Stock check: ${inr(sc.realBags)} bags not explained`, act: "stock", lines: [...(sc.notes || []).filter(n => !/^CROSS-LIFT/.test(n)),
       sc.reason ? `Reason${sc.by ? " (" + sc.by + ")" : ""}: ${sc.reason}` : "No reason given yet."] });
     if ((book.checks || []).length) A.push({ title: `${book.checks.length} stock check${book.checks.length > 1 ? "s" : ""} in the last 7 days`, act: "stock", lines: book.checks.slice(0, 8) });
     if ((book.auditsDue || []).length) A.push({ amber: true, title: "Physical stock count due", lines: book.auditsDue.map(x => x + ": count the godown and enter it on Stock → Morning upload → Physical stock.") });
@@ -2382,7 +2382,7 @@ document.addEventListener("change", async e => {
 /* ---------- Refresh (next to "Live") ----------
    Loads the newer version if one has been uploaded since this page opened; otherwise reconnects every live list
    and reloads the Summary totals, without reloading the page. Change APP_VERSION with every upload. */
-const APP_VERSION = "2026-12-02d";
+const APP_VERSION = "2026-12-02e";
 async function refreshNow(){
   const b = $("refreshBtn"); if (!b || b.disabled || !S.me) return;
   b.disabled = true; b.classList.add("spin");

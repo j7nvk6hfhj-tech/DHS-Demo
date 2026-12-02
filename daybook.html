@@ -1699,7 +1699,7 @@ function zipStore(files){   // [{name, data: Uint8Array}] -> Uint8Array (a plain
 // styles: 0 plain · 1 title · 2 depot heading · 3 row label · 4 MT · 5 bags · 6 label (pink) · 7 MT (pink) · 8 bags (pink) · 9 label (blue) · 10 MT (blue) · 11 bags (blue) · 12 date
 const XSTYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-<numFmts count="2"><numFmt numFmtId="164" formatCode="0.00"/><numFmt numFmtId="165" formatCode="0"/></numFmts>
+<numFmts count="3"><numFmt numFmtId="164" formatCode="0.00"/><numFmt numFmtId="165" formatCode="0"/><numFmt numFmtId="166" formatCode="+#,##0&quot; EXTRA&quot;;-#,##0&quot; SHORT&quot;;0"/></numFmts>
 <fonts count="7"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="12"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FF9C0006"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FF375623"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FF9C5700"/><name val="Calibri"/></font></fonts>
 <fills count="13"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>
 <fill><patternFill patternType="solid"><fgColor rgb="FFE4D7F0"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF2C9E6"/></patternFill></fill>
@@ -1733,12 +1733,12 @@ const XSTYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <xf numFmtId="165" fontId="0" fillId="0" borderId="2" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
 <xf numFmtId="0" fontId="1" fillId="0" borderId="2" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment indent="1" vertical="center"/></xf>
 <xf numFmtId="165" fontId="1" fillId="0" borderId="2" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
-<xf numFmtId="165" fontId="4" fillId="11" borderId="2" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="166" fontId="4" fillId="11" borderId="2" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
 <xf numFmtId="0" fontId="5" fillId="0" borderId="2" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
 <xf numFmtId="0" fontId="4" fillId="0" borderId="2" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
 <xf numFmtId="0" fontId="0" fillId="0" borderId="2" xfId="0" applyBorder="1" applyAlignment="1"><alignment wrapText="1" vertical="center" indent="1"/></xf>
 <xf numFmtId="0" fontId="6" fillId="0" borderId="2" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
-<xf numFmtId="165" fontId="6" fillId="12" borderId="2" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="166" fontId="6" fillId="12" borderId="2" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
 </cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`;
@@ -1797,16 +1797,20 @@ function stockCheck(s){
   const reason = (rec && rec.reason) || depNotes || "";
   const counted = Object.fromEntries(DEPK.map(g => [g, !!s.dep[g].audit]));
   const fmtB = n => (n > 0 ? "+" : n < 0 ? "−" : "") + inr(Math.abs(n)), mt = n => (Math.round((n || 0) * 5) / 100).toFixed(2);
+  // plus = more bags in the godown than the books explain; minus = fewer (2 Dec 2026: the words go with the sign)
+  const word = n => n > 0 ? "extra" : n < 0 ? "short" : "", fmtW = n => fmtB(n) + (n ? " " + word(n) : "");
   const notes = [];
   for (const c of [both, groups[3]]) if (c.real.some(Boolean)) {
-    const what = c.ne.map((v, i) => v ? fmtB(v) + " bags " + cols[i][1] + " (" + mt(v) + " MT)" : "").filter(Boolean).join(", ");
-    const split = c.gs.length > 1 ? " (" + c.ne.map((v, i) => v ? cols[i][1] + ": " + groups.slice(0, 2).map(x => DLAB[x.gs[0]] + " " + fmtB(x.ne[i])).join(", ") : "").filter(Boolean).join("; ") + ")" : "";
+    const what = c.ne.map((v, i) => v ? fmtB(v) + " bags " + cols[i][1] + " " + word(v).toUpperCase() + " in godown (" + mt(v) + " MT)" : "").filter(Boolean).join(", ");
+    const split = c.gs.length > 1 ? " (" + c.ne.map((v, i) => v ? cols[i][1] + ": " + groups.slice(0, 2).map(x => DLAB[x.gs[0]] + " " + fmtW(x.ne[i])).join(", ") : "").filter(Boolean).join("; ") + ")" : "";
     notes.push({ kind: "real", who: c.who, text: c.who.toUpperCase() + ": " + what + " not explained" + split + "." });
   }
-  const xl = cols.map(([, l], i) => !both.ne[i] && (groups[0].ne[i] || groups[1].ne[i]) ? l + ": Transport Nagar " + fmtB(groups[0].ne[i]) + ", Harrawala " + fmtB(groups[1].ne[i]) : "").filter(Boolean);
+  const xl = cols.map(([, l], i) => !both.ne[i] && (groups[0].ne[i] || groups[1].ne[i]) ? l + ": Transport Nagar " + fmtW(groups[0].ne[i]) + ", Harrawala " + fmtW(groups[1].ne[i]) : "").filter(Boolean);
   if (xl.length) notes.push({ kind: "cross", text: "CROSS-LIFT: " + xl.join("; ") + ". Cancels out together: billed at one godown, loaded at the other. Nothing missing." });
   const realBags = [both, groups[3]].reduce((a, c) => a + c.ne.reduce((x, v, i) => x + (c.real[i] ? Math.abs(v) : 0), 0), 0);
-  return { cols, groups, notes, reason, rec, counted, realBags, anyReal: realBags > 0, fmtB };
+  const extraBags = [both, groups[3]].reduce((a, c) => a + c.ne.reduce((x, v, i) => x + (c.real[i] && v > 0 ? v : 0), 0), 0), shortBags = realBags - extraBags;
+  const realText = [extraBags ? inr(extraBags) + " bags extra" : "", shortBags ? inr(shortBags) + " bags short" : ""].filter(Boolean).join(" and ") + " in godown";
+  return { cols, groups, notes, reason, rec, counted, realBags, extraBags, shortBags, realText, anyReal: realBags > 0, fmtB, fmtW };
 }
 
 function checkTable(ck){
@@ -1815,8 +1819,9 @@ function checkTable(ck){
   const tb = el("tbody"), sm = a => a.reduce((x, y) => x + y, 0);
   for (const c of ck.groups) {
     const h = el("tr", "grp"), hc = el("td", "", c.who); hc.colSpan = ck.cols.length + 3; h.append(hc); tb.append(h);
-    const row = (lab, vals, cls, last) => { const r = el("tr", cls || ""); r.append(el("td", "", lab)); vals.forEach((v, i) => r.append(el("td", "num" + (cls === "diff" ? (c.real[i] ? " red" : c.cross[i] ? " amb" : "") : ""), inr(v))));
-      const tt = sm(vals); r.append(el("td", "num" + (cls === "diff" && tt ? (c.real.some(Boolean) ? " red" : " amb") : ""), inr(tt)), last || el("td")); tb.append(r); };
+    const show = (v, d) => d && v ? ck.fmtW(v).toUpperCase() : inr(v);
+    const row = (lab, vals, cls, last) => { const r = el("tr", cls || ""), d = cls === "diff"; r.append(el("td", "", lab)); vals.forEach((v, i) => r.append(el("td", "num" + (d ? (c.real[i] ? " red" : c.cross[i] ? " amb" : "") : ""), show(v, d))));
+      const tt = sm(vals); r.append(el("td", "num" + (d && tt ? (c.real.some(Boolean) ? " red" : " amb") : ""), show(tt, d)), last || el("td")); tb.append(r); };
     row("Physical − SAP", c.pd); row("Dealer balances", c.dl);
     row("Difference", c.ne, "diff", el("td", "st " + (c.status === "Matches" ? "ok" : c.status === "Cross-lift" ? "amb" : "red"), c.status));
   }
@@ -1827,7 +1832,7 @@ function renderCheckInto(box, s, editable){
   if (!s || !s.dep) { box.append(el("p", "hint", "Shows once that morning's SAP stock is in.")); return; }
   const ck = stockCheck(s), unc = DEPK.filter(g => !ck.counted[g]);
   if (unc.length) box.append(el("p", "err", "Physical stock not counted yet: " + unc.map(g => DLAB[g]).join(", ") + ". Until it's counted, its physical stock is only worked out, so the check means little for it."));
-  box.append(el("p", ck.anyReal ? "err strong" : "saved-note", ck.anyReal ? "Not explained: " + inr(ck.realBags) + " bags. Physical − SAP doesn't equal the dealer balances." : "Physical − SAP equals the dealer balances ✓"));
+  box.append(el("p", ck.anyReal ? "err strong" : "saved-note", ck.anyReal ? "Not explained: " + ck.realText + ". Physical − SAP doesn't equal the dealer balances." : "Physical − SAP equals the dealer balances ✓"));
   box.append(checkTable(ck));
   for (const n of ck.notes) box.append(el("p", n.kind === "real" ? "err" : "hint", n.text));
   if (!ck.anyReal) return;
@@ -1888,7 +1893,7 @@ function openingRows(s, label){
     rows.push([]);
     for (const n of notes) { const r = rows.length + 1; rows.push([{ v: n, s: 29 }, ...Array(N + 2).fill({ v: "", s: 29 })]); merges.push("A" + r + ":" + String.fromCharCode(67 + N) + r); rows[rows.length - 1].ht = 34; }
   }
-  return [main, { name: "Stock check", rows, merges, widths: [30, ...Array(N).fill(12), 12, 15] }];
+  return [main, { name: "Stock check", rows, merges, widths: [30, ...Array(N).fill(14), 14, 15] }];
 }
 // dealer balances at the end of a day: TP + Harrawala together (one row per dealer), then Doiwala, in the office's order
 function dealerSheetCols(){
@@ -2295,7 +2300,7 @@ async function saveBrief(){
     checks.push(`${dmy(s.date)} · ${DLAB[g]} · ${pname(c.k)}: ` + (c.t === "fell" ? `SAP stock fell ${inr(c.n)} bags more than the billing` : c.t === "transit" ? `${inr(c.n)} bags arrived but only ${inr(c.tr)} were in transit` : `godown stock below zero (${signed(c.n)})`));
   const due = [], uncounted = DEPK.filter(g => !audits.get(today + "_" + g)).map(g => DLAB[g]);
   const st = days.get(today), ck = st && st.dep ? stockCheck(st) : null;
-  const stockCheckB = ck ? { date: today, realBags: ck.realBags, notes: ck.notes.map(n => n.text), reason: ck.reason, by: ck.rec ? nameOfEmail(ck.rec.by) : "",
+  const stockCheckB = ck ? { date: today, realBags: ck.realBags, realText: ck.realText, notes: ck.notes.map(n => n.text), reason: ck.reason, by: ck.rec ? nameOfEmail(ck.rec.by) : "",
     uncounted: DEPK.filter(g => !ck.counted[g]).map(g => DLAB[g]) } : null;
   const s0 = sap.get(today), verify = s0 ? { date: today, by: nameOfEmail(s0.by), at: s0.at, how: s0.how, corrected: (s0.corrected || []).length, flagged: s0.flagged || 0, typedRows: (s0.typedRows || []).length, spot: (s0.spot || []).length ? (s0.spot || []).every(x => x.ok) : null } : null;
   const reg = lastRegister();
