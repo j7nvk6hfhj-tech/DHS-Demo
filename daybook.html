@@ -512,6 +512,7 @@ table.sheet.ck td.st.ok { color: var(--ok); }
 table.sheet.ck td.st.red { background: none; }
 table.sheet.ck td.st.amb { background: none; }
 #ck-reason { min-height: 3.2rem; }
+.linkrow .nm small.warn { color: var(--warn, #9c5700); font-weight: 600; }
 </style>
 </head>
 <body>
@@ -664,6 +665,11 @@ table.sheet.ck td.st.amb { background: none; }
       <div class="actions"><button class="btn" id="m-prodSave" type="button">Save products</button><span class="hint" id="m-prodMsg"></span></div>
     </div>
     <div class="panel">
+      <div class="phead"><div><h3>Names from the starting sheet</h3><p class="hint" id="m-sheetHint"></p></div></div>
+      <div id="m-sheet" class="links"></div>
+      <div class="actions"><button class="btn" id="m-sheetSave" type="button">Save</button><span class="hint" id="m-sheetMsg"></span></div>
+    </div>
+    <div class="panel">
       <div class="phead"><div><h3>Dealers</h3><p class="hint">Which SAP dealer each dashboard name is, so dispatches and billing land on the same dealer. Names spelt the same match by themselves.</p></div></div>
       <div id="m-deal" class="links"></div>
       <div class="actions"><button class="btn" id="m-dealSave" type="button">Save dealers</button><span class="hint" id="m-dealMsg"></span></div>
@@ -792,11 +798,24 @@ function dealerName(id){
 }
 function idForDash(name){
   const n = normName(name);
-  if (setup.match && setup.match[n]) return setup.match[n];
+  if (setup.match && setup.match[n]) return canon(setup.match[n]);
   for (const [code, nm] of Object.entries(salesName)) if (normName(nm) === n) return code;
-  if (opening && opening.names) for (const [id, nm] of Object.entries(opening.names)) if (normName(nm) === n) return id;
+  if (opening && opening.names) for (const [id, nm] of Object.entries(opening.names)) if (normName(nm) === n) return canon(id);
   return "D-" + n;
 }
+// a name from the starting sheet that the Admin linked to a SAP dealer (Setup → Names from the starting sheet, 2 Dec 2026):
+// setup.merge = {"N-<name>": "<SAP code>" | "OWN"}. Its opening balance then counts on the SAP dealer: one row, not two.
+const canon = id => { const t = (setup.merge || {})[id]; return t && t !== "OWN" ? t : id; };
+function canonDealers(dl){
+  const out = {};
+  for (const [g, m] of Object.entries(dl || {})) { const o = out[g] = {}; for (const [id, v] of Object.entries(m || {})) { const c = canon(id); o[c] = o[c] ? addTo(o[c], v) : copyOf(v); } }
+  return out;
+}
+// the dealer as the lists show it: SAP dealers with their code, so two alike names can be told apart
+const whoLabel = id => dealerName(id) + (/^\d+$/.test(id) ? " · " + id : id.startsWith("N-") ? " (starting sheet, not in SAP)" : id.startsWith("D-") ? " (dashboard name, not matched)" : "");
+// names from the starting sheet not linked to a SAP dealer and not marked as a dealer of their own
+const sheetOnly = () => { const ids = new Set(); for (const m of Object.values((opening && opening.dealers) || {})) for (const id of Object.keys(m || {})) if (id.startsWith("N-")) ids.add(id); return [...ids]; };
+const sheetUndecided = () => sheetOnly().filter(id => !(setup.merge || {})[id]);
 
 /* ---------- gate ---------- */
 function gate(mode){
@@ -886,13 +905,13 @@ function dispOn(date){   // {g: {total: {k}, by: {id: {k}}}}
 }
 function adjOn(date, g){
   const out = {};
-  for (const a of adjusts) if (a.date === date && a.g === g && a.k && a.bags) { const o = out[a.who] || (out[a.who] = {}); o[a.k] = (o[a.k] || 0) + Number(a.bags); }
+  for (const a of adjusts) if (a.date === date && a.g === g && a.k && a.bags) { const w = a.who === "GODOWN" ? a.who : canon(a.who), o = out[w] || (out[w] = {}); o[a.k] = (o[a.k] || 0) + Number(a.bags); }
   return out;
 }
 function compute(){
   days = new Map(); issues = { cols: new Set(), mats: new Set(), dash: new Map() };
   if (!base) return;
-  let date = base.date, dealers = copyOf(base.dealers), god = base.god ? copyOf(base.god) : null;
+  let date = base.date, dealers = canonDealers(base.dealers), god = base.god ? copyOf(base.god) : null;
   const today = istDay();
   while (date <= today) {
     const s0 = sap.get(date);
@@ -973,6 +992,7 @@ function renderAll(){
   const b = $("#banner"), notes = [];
   if (!setup.start || !opening) notes.push(isAdmin ? "The book hasn't started yet. Under Setup, pick the starting day and paste each depot's dealer sheet of that morning." : "The book hasn't started yet. The Admin sets the starting day under Setup.");
   if (isAdmin && (issues.cols.size || issues.mats.size)) notes.push("Some SAP product names aren't matched to your products yet: see Setup → Products.");
+  if (isAdmin && opening && sheetUndecided().length) { const n = sheetUndecided().length; notes.push(n + (n === 1 ? " name" : " names") + " on the starting dealer sheet " + (n === 1 ? "isn't" : "aren't") + " linked to a SAP dealer yet: see Setup → Names from the starting sheet."); }
   if (isAdmin && issues.dash.size) notes.push(issues.dash.size + (issues.dash.size === 1 ? " dashboard dealer name isn't" : " dashboard dealer names aren't") + " matched to a SAP dealer yet: see Setup → Dealers.");
   b.hidden = !notes.length; b.textContent = notes.join(" ");
 }
@@ -1555,7 +1575,7 @@ function fillAdjWho(){
   const o0 = el("option", "", "Godown stock"); o0.value = "GODOWN"; w.append(o0);
   const s = days.get($("#j-date").value) || [...days.values()].filter(x => x.dealers).pop();
   const ids = new Set(Object.keys(((s && s.dealers) || {})[g] || {})); for (const id of Object.keys(salesName)) ids.add(id);
-  for (const id of [...ids].sort((a, b) => dealerName(a).localeCompare(dealerName(b)))) { const o = el("option", "", dealerName(id)); o.value = id; w.append(o); }
+  for (const id of [...ids].sort((a, b) => dealerName(a).localeCompare(dealerName(b)))) { const o = el("option", "", whoLabel(id)); o.value = id; w.append(o); }
   if (cur) w.value = cur;
 }
 async function renderChanges(){
@@ -1930,11 +1950,11 @@ function renderSetup(){
   for (const b of seg.children) { b.setAttribute("aria-pressed", String(b.dataset.g === pasteDep)); b.textContent = DLAB[b.dataset.g] + (pasted[b.dataset.g] ? " ✓" : ""); }
   $("#s-pasteHint").textContent = "Copy the dealer rows from Excel: the name, then one column per product, in any order (copy the heading row too and the page picks the products up from it). Bags; minus = pendency, plus = advance. You can change which product each column is after reading.";
   renderPasted();
-  renderProductMatch(); renderDealerMatch(); renderRemind(); renderCapacity(); renderAccess();
+  renderProductMatch(); renderSheetNames(); renderDealerMatch(); renderRemind(); renderCapacity(); renderAccess();
 }
 function dealerOptions(){
   const ids = new Map(); for (const [code, nm] of Object.entries(salesName)) ids.set(code, nm + " · " + code);
-  if (opening && opening.names) for (const [id, nm] of Object.entries(opening.names)) if (!ids.has(id)) ids.set(id, nm + (/^\d+$/.test(id) ? " · " + id : ""));
+  if (opening && opening.names) for (const [id, nm] of Object.entries(opening.names)) if (!ids.has(id) && canon(id) === id) ids.set(id, nm + (/^\d+$/.test(id) ? " · " + id : " (starting sheet, not in SAP)"));
   return [...ids.entries()].sort((a, b) => a[1].localeCompare(b[1]));
 }
 // the pasted dealer sheet: the name, then one column per product in whatever order the sheet has. The page guesses
@@ -2062,6 +2082,42 @@ async function saveProducts(){
   try { await setDoc(doc(fdb, "bookConfig", "setup"), { ...setup, cols, mats }); setup.cols = cols; setup.mats = mats; $("#m-prodMsg").textContent = ""; toast("Products saved"); compute(); renderAll(); saveBrief(); }
   catch (e) { $("#m-prodMsg").textContent = "Couldn't save. Only the Admin can change this."; }
 }
+function nearOf(name, opts){
+  const x = normName(name);
+  return opts.find(([, lab]) => { const y = normName(lab.split(" · ")[0]); return y.replace(/S$/, "") === x.replace(/S$/, "") || (x.length > 5 && lev(x, y) <= 2) || (Math.min(x.length, y.length) >= 6 && (x.startsWith(y) || y.startsWith(x)))
+    || (x.length > 10 && lev(x, y) <= 3) || (Math.min(x.length, y.length) >= 12 && x.slice(0, 12) === y.slice(0, 12)); });
+}
+// names on the starting sheet that weren't linked to a SAP dealer when the book started (2 Dec 2026)
+function renderSheetNames(){
+  const box = $("#m-sheet"); box.replaceChildren();
+  const ids = sheetOnly().sort((a, b) => dealerName(a).localeCompare(dealerName(b))), mg = setup.merge || {};
+  const opts = dealerOptions().filter(([id]) => /^\d+$/.test(id));
+  const left = ids.filter(id => !mg[id]).length;
+  $("#m-sheetHint").textContent = !ids.length ? "Every dealer on the starting sheet is linked to a SAP dealer." :
+    "These names on your starting dealer sheet weren't linked to a SAP dealer, so each one's opening balance sits on its own row, apart from that dealer's billing and dispatches. If it's the same dealer as one in SAP, pick it: the opening balance moves onto that dealer and the two rows become one. If it's a different firm, pick Its own dealer." + (left ? " " + left + " still to check." : "");
+  for (const id of ids) {
+    const nmTxt = (opening.names || {})[id] || id.slice(2), cur = mg[id] || "";
+    const bal = DEPK.map(g => { const v = ((opening.dealers || {})[g] || {})[id]; return v ? DLAB[g] + ": " + (PRODS.filter(p => v[p.key]).map(p => (p.label || p.name) + " " + signed(v[p.key])).join(", ") || "0") : ""; }).filter(Boolean).join(" · ");
+    const exact = opts.find(([, lab]) => normName(lab.split(" · ")[0]) === normName(nmTxt));
+    const row = el("div", "linkrow"), nm = el("div", "nm");
+    const state = cur === "OWN" ? "its own dealer" : cur ? "linked to " + whoLabel(cur) : exact ? "same spelling in SAP: picked for you, tap Save" : "not checked yet";
+    nm.append(el("b", "", nmTxt), el("small", "", "Opening balance · " + bal), el("small", cur ? "" : "warn", state));
+    const s = el("select"); s.dataset.id = id; s.setAttribute("aria-label", "Same dealer as, for " + nmTxt);
+    const o0 = el("option", "", "Not checked yet"); o0.value = ""; s.append(o0);
+    const o1 = el("option", "", "Its own dealer (not in SAP)"); o1.value = "OWN"; s.append(o1);
+    for (const [cid, lab] of opts) { const o = el("option", "", lab); o.value = cid; s.append(o); }
+    s.value = cur || (exact ? exact[0] : "");
+    if (!cur && !exact) { const near = nearOf(nmTxt, opts); if (near) { const b = el("button", "btn ghost small sug", "Looks like " + near[1] + "?"); b.type = "button"; b.addEventListener("click", () => { s.value = near[0]; b.remove(); }); nm.append(b); } }
+    const pick = el("div", "pick"); pick.append(s); row.append(nm, pick); box.append(row);
+  }
+  $("#m-sheetSave").hidden = !ids.length;
+}
+async function saveSheetNames(){
+  const merge = { ...(setup.merge || {}) };
+  for (const s of $("#m-sheet").querySelectorAll("select")) { if (s.value) merge[s.dataset.id] = s.value; else delete merge[s.dataset.id]; }
+  try { await setDoc(doc(fdb, "bookConfig", "setup"), { ...setup, merge }); setup.merge = merge; $("#m-sheetMsg").textContent = ""; toast("Starting-sheet names saved"); compute(); renderAll(); saveBrief(); }
+  catch (e) { $("#m-sheetMsg").textContent = "Couldn't save. Only the Admin can change this."; }
+}
 function renderDealerMatch(){
   const box = $("#m-deal"); box.replaceChildren();
   const names = new Set(dashDealers); for (const d of disp.values()) for (const g of DEPK) for (const n of Object.keys((d.dealers || {})[g] || {})) names.add(n);
@@ -2069,14 +2125,14 @@ function renderDealerMatch(){
   if (!names.size) { box.append(el("p", "hint", "No dashboard dealer names yet.")); return; }
   for (const n of [...names].sort()) {
     const auto = (() => { const x = normName(n); for (const [code, nm] of Object.entries(salesName)) if (normName(nm) === x) return code; if (opening && opening.names) for (const [id, nm] of Object.entries(opening.names)) if (normName(nm) === x) return id; return ""; })();
-    const cur = (setup.match || {})[normName(n)] || auto;
+    const cur = canon((setup.match || {})[normName(n)] || auto);
     const row = el("div", "linkrow"), nm = el("div", "nm"); nm.append(el("b", "", n), el("small", "", cur ? (auto && !((setup.match || {})[normName(n)]) ? "matched by its spelling" : "matched") : "not matched yet"));
     const s = el("select"); s.dataset.name = n; s.setAttribute("aria-label", "SAP dealer for " + n);
     const o0 = el("option", "", "Not matched"); o0.value = ""; s.append(o0);
     for (const [id, lab] of opts) { const o = el("option", "", lab); o.value = id; s.append(o); }
     s.value = cur;
     // a likely match by a near spelling, offered but not chosen
-    if (!cur) { const x = normName(n); const near = opts.find(([, lab]) => { const y = normName(lab.split(" · ")[0]); return y.replace(/S$/, "") === x.replace(/S$/, "") || (x.length > 5 && lev(x, y) <= 2) || (Math.min(x.length, y.length) >= 6 && (x.startsWith(y) || y.startsWith(x))); });
+    if (!cur) { const near = nearOf(n, opts);
       if (near) { const b = el("button", "btn ghost small sug", "Looks like " + near[1].split(" · ")[0] + "?"); b.type = "button"; b.addEventListener("click", () => { s.value = near[0]; b.remove(); }); nm.append(b); } }
     const pick = el("div", "pick"); pick.append(s); row.append(nm, pick); box.append(row);
   }
@@ -2180,7 +2236,7 @@ async function saveBrief(){
   const reg = lastRegister();
   const rec = { today, at: Date.now(), by: me, reports: Object.fromEntries(DEPK.map(g => [g, [...sap.keys()].sort().pop() || ""])), stock, pend, recon: {}, tally: {}, gaps: [],
     corrections: adjusts.filter(a => a.date.slice(0, 7) === m).map(a => ({ date: a.date, godown: a.g, what: a.who === "GODOWN" ? "Godown stock" : dealerName(a.who), bags: a.bags, reason: a.reason, by: a.by })),
-    book: { day: last.date, status: last.status, verify, checks: checks.slice(0, 20), auditsDue: due, uncounted, stockCheck: stockCheckB, unmatchedDash: issues.dash.size,
+    book: { day: last.date, status: last.status, verify, checks: checks.slice(0, 20), auditsDue: due, uncounted, stockCheck: stockCheckB, unmatchedDash: issues.dash.size, unmatchedSheet: opening ? sheetUndecided().length : 0,
       unmatchedProd: issues.cols.size + issues.mats.size, register: reg ? { at: reg.at, upto: reg.upto } : null, remind: setup.remindName || "" } };
   const key = JSON.stringify({ ...rec, at: 0 });
   if (key === briefKey) return; briefKey = key;
@@ -2238,6 +2294,7 @@ $("#s-read").addEventListener("click", readPaste);
 $("#s-save").addEventListener("click", saveStart);
 $("#m-prodSave").addEventListener("click", saveProducts);
 $("#m-dealSave").addEventListener("click", saveDealers);
+$("#m-sheetSave").addEventListener("click", saveSheetNames);
 $("#s-remindSave").addEventListener("click", saveRemind);
 $("#cap-save").addEventListener("click", saveCapacity);
 $("#accList").addEventListener("change", onAccess);

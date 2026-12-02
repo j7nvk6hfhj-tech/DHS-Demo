@@ -371,6 +371,14 @@
     .replace(/Transport Nagar|Harrawala|Doiwala/g, dep);
   p(/^(TP \+ HARRAWALA TOGETHER|DOIWALA|TRANSPORT NAGAR|HARRAWALA): (.+?) not explained(?: \((.+)\))?\.$/,
     m => (m[1] === "TP + HARRAWALA TOGETHER" ? "TP + हर्रावाला मिलाकर" : dep(m[1])) + ": " + bagsHi(m[2]) + " का हिसाब नहीं मिला" + (m[3] ? " (" + bagsHi(m[3]) + ")" : "") + "।");
+  /* ---- names from the starting sheet (2 Dec 2026) ---- */
+  p(/^(.+) \(starting sheet, not in SAP\)$/, m => m[1] + " (शुरुआती शीट, SAP में नहीं)");
+  p(/^(.+) \(dashboard name, not matched\)$/, m => m[1] + " (डैशबोर्ड का नाम, मिलाया नहीं)");
+  p(/^linked to (.+)$/, m => m[1] + " से जुड़ा");
+  p(/^Opening balance · (.+)$/, m => "शुरुआती बैलेंस · " + m[1].replace(/Transport Nagar|Harrawala|Doiwala/g, dep));
+  p(/^These names on your starting dealer sheet weren't linked to a SAP dealer, so each one's opening balance sits on its own row, apart from that dealer's billing and dispatches\. If it's the same dealer as one in SAP, pick it: the opening balance moves onto that dealer and the two rows become one\. If it's a different firm, pick Its own dealer\.(?: (\d+) still to check\.)?$/,
+    m => "आपकी शुरुआती डीलर शीट के ये नाम किसी SAP डीलर से नहीं जुड़े थे, इसलिए हर एक का शुरुआती बैलेंस अपनी अलग लाइन पर है, उस डीलर की बिलिंग और डिस्पैच से अलग। अगर यह SAP का ही कोई डीलर है, तो उसे चुनें: शुरुआती बैलेंस उस डीलर पर चला जाएगा और दोनों लाइनें एक हो जाएँगी। अगर अलग फ़र्म है, तो 'अलग डीलर' चुनें।" + (m[1] ? " " + m[1] + " अभी जाँचने बाकी।" : ""));
+  p(/^Same dealer as, for (.+)$/, m => m[1] + " किस डीलर के बराबर");
   p(/^Stock check: ([\d,]+) bags not explained$/, m => "स्टॉक जाँच: " + m[1] + " बैग का हिसाब नहीं मिला");
   p(/^Physical stock not counted today: (.+)$/, m => "आज फ़िज़िकल स्टॉक नहीं गिना: " + deps(m[1]));
   p(/^Reason \((.+?)\): (.+)$/, m => "कारण (" + m[1] + "): " + m[2]);
@@ -1532,7 +1540,15 @@
   "Every morning, the bags physically present in each depot. Pick the depot and fill in each product. The stock check below compares it with SAP and the dealer balances.": "हर सुबह, हर डिपो में असल में मौजूद बैग। डिपो चुनें और हर प्रोडक्ट भरें। नीचे स्टॉक जाँच इसे SAP और डीलर बैलेंस से मिलाती है।",
   "Once today's three inputs are in: physical − SAP should equal the dealer balances, for Transport Nagar, Harrawala, the two together and Doiwala. Red is stock not explained; amber is a cross-lift (billed at one godown, loaded at the other).": "आज की तीनों एंट्री होने के बाद: ट्रांसपोर्ट नगर, हर्रावाला, दोनों मिलाकर और डोईवाला के लिए फ़िज़िकल − SAP डीलर बैलेंस के बराबर होना चाहिए। लाल = स्टॉक जिसका हिसाब नहीं मिला; पीला = क्रॉस-लिफ़्ट (बिल एक गोदाम से, लोडिंग दूसरे से)।",
   "No reason given yet.": "अभी कोई कारण नहीं लिखा गया।",
-  "Physical stock: all three depots counted": "फ़िज़िकल स्टॉक: तीनों डिपो गिने गए"
+  "Physical stock: all three depots counted": "फ़िज़िकल स्टॉक: तीनों डिपो गिने गए",
+  "Names from the starting sheet": "शुरुआती शीट के नाम",
+  "Every dealer on the starting sheet is linked to a SAP dealer.": "शुरुआती शीट का हर डीलर किसी SAP डीलर से जुड़ा है।",
+  "Not checked yet": "अभी जाँचा नहीं",
+  "not checked yet": "अभी जाँचा नहीं",
+  "Its own dealer (not in SAP)": "अलग डीलर (SAP में नहीं)",
+  "its own dealer": "अलग डीलर",
+  "same spelling in SAP: picked for you, tap Save": "SAP में यही स्पेलिंग: चुन दिया गया है, सेव टैप करें",
+  "Starting-sheet names saved": "शुरुआती शीट के नाम सेव हो गए"
   });
 
   window.DHSHindi = { set, add, tr: s => tr(s), get on() { return on; } };

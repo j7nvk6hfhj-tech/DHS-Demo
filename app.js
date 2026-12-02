@@ -481,7 +481,8 @@ function briefAlerts(){
       sc.reason ? `Reason${sc.by ? " (" + sc.by + ")" : ""}: ${sc.reason}` : "No reason given yet."] });
     if ((book.checks || []).length) A.push({ title: `${book.checks.length} stock check${book.checks.length > 1 ? "s" : ""} in the last 7 days`, act: "stock", lines: book.checks.slice(0, 8) });
     if ((book.auditsDue || []).length) A.push({ amber: true, title: "Physical stock count due", lines: book.auditsDue.map(x => x + ": count the godown and enter it on Stock → Morning upload → Physical stock.") });
-    if (book.unmatchedDash || book.unmatchedProd) A.push({ amber: true, title: "Names to match on Stock → Setup", act: "stock", lines: [
+    if (book.unmatchedDash || book.unmatchedProd || book.unmatchedSheet) A.push({ amber: true, title: "Names to match on Stock → Setup", act: "stock", lines: [
+      book.unmatchedSheet ? `${book.unmatchedSheet} name${book.unmatchedSheet > 1 ? "s" : ""} on the starting dealer sheet not linked to a SAP dealer: ${book.unmatchedSheet > 1 ? "their opening balances sit" : "its opening balance sits"} on a separate row from the billing.` : "",
       book.unmatchedDash ? `${book.unmatchedDash} dashboard dealer name${book.unmatchedDash > 1 ? "s" : ""} not matched to a SAP dealer: their dispatches don't reach their billing.` : "",
       book.unmatchedProd ? `${book.unmatchedProd} SAP product name${book.unmatchedProd > 1 ? "s" : ""} not matched to your products: left out of the stock.` : ""].filter(Boolean) });
   }
@@ -2377,7 +2378,7 @@ document.addEventListener("change", async e => {
 /* ---------- Refresh (next to "Live") ----------
    Loads the newer version if one has been uploaded since this page opened; otherwise reconnects every live list
    and reloads the Summary totals, without reloading the page. Change APP_VERSION with every upload. */
-const APP_VERSION = "2026-12-02b";
+const APP_VERSION = "2026-12-02c";
 async function refreshNow(){
   const b = $("refreshBtn"); if (!b || b.disabled || !S.me) return;
   b.disabled = true; b.classList.add("spin");
