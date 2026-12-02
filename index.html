@@ -180,6 +180,14 @@ h1 .alpha{font-size:.62em;font-weight:600;color:var(--accent-ink);white-space:no
 .qcard.sched{border-left-color:var(--sched)}
 .qcard.sched .qpos b{font-size:26px}
 .schinfo{color:var(--sched);font-weight:600}
+/* factory direct (2 Dec 2026) */
+.qcard.fac{border-left-color:var(--sched)}
+.qcard.fac .qpos{color:var(--sched)}
+.pill.Factory{background:var(--sched-soft);color:var(--sched)}
+.fachead{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line,#ccc)}
+.fachead h3{margin:0;display:flex;gap:8px;align-items:center}
+.fachead h3 .n{font-size:13px;font-weight:700;background:var(--sched-soft);color:var(--sched);border-radius:99px;padding:1px 9px}
+.fachead .sub{margin:4px 0 0}
 .kpi.sch b{color:var(--sched)}
 .dayhead{margin:14px 0 2px;font-size:15px}
 .ticket .stub.s{background:var(--sched-soft);color:var(--sched);border:1px solid var(--sched)}
@@ -205,6 +213,8 @@ h1 .alpha{font-size:.62em;font-weight:600;color:var(--accent-ink);white-space:no
 .qpos span{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .qcard .top{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .qcard .top b{font-size:17px}
+.qcard .top .edtop{gap:5px;padding:4px 12px;min-height:30px;color:var(--muted);border-color:var(--line);background:var(--surface)}
+.qcard .top .edtop:hover{color:var(--ink);border-color:var(--muted)}
 .qcard .facts{display:flex;gap:6px 16px;flex-wrap:wrap;color:var(--muted);font-size:14px;margin-top:4px}
 .qcard .facts em{font-style:normal;color:var(--ink);font-weight:600}
 .wait{font-weight:600;color:var(--pending);font-size:13px}
@@ -487,7 +497,7 @@ td.okc{color:var(--done);font-weight:600}
           <div class="fld s3"><div class="lblrow"><label for="f-orderAt"><span data-t>Order date &amp; time</span> <span class="req">*</span></label><span class="lblnote" id="f-orderAt-hint" hidden>Set when you save</span></div><input type="datetime-local" id="f-orderAt" required></div>
           <div class="fld s3"><div class="lblrow"><label for="f-deliver"><span data-t>Deliver on</span></label><span class="quick"><button class="qbtn" type="button" data-act="deliver-today">Today</button><button class="qbtn" type="button" data-act="deliver-tomorrow">Tomorrow</button></span></div><input type="date" id="f-deliver"></div>
           <div class="fsec s6"><span>Dispatch &amp; delivery</span><small>optional now · depot and vehicle are needed before dispatch</small></div>
-          <div class="fld s2 h"><label for="f-depot"><span data-t>Dispatch depot</span></label><select id="f-depot"><option value="">Select depot</option><option>Transport Nagar</option><option>Harrawala</option><option>Doiwala</option></select></div>
+          <div class="fld s2 h"><label for="f-depot"><span data-t>Dispatch depot</span></label><select id="f-depot"><option value="">Select depot</option><option>Transport Nagar</option><option>Harrawala</option><option>Doiwala</option><option value="JK Factory">JK Factory (direct)</option></select></div>
           <div class="fld s2 h combo"><label for="f-vehicle"><span data-t>Vehicle no.</span></label><input id="f-vehicle" data-kind="vehicle" role="combobox" aria-expanded="false" aria-controls="f-vehicle-list" autocomplete="off" placeholder="UK07 CA 1234" style="text-transform:uppercase"><div class="combo-list" id="f-vehicle-list" role="listbox" hidden></div></div>
           <div class="fld s2 h"><label for="f-driver"><span data-t>Driver</span></label><input id="f-driver" placeholder="Name"></div>
           <div class="fld s2 h"><label for="f-driverPhone"><span data-t>Driver's phone</span></label><input id="f-driverPhone" inputmode="tel" placeholder="98xxxxxxxx"></div>
@@ -538,7 +548,7 @@ td.okc{color:var(--done);font-weight:600}
       <div class="fld"><label for="o-from"><span data-t>From</span></label><input type="date" id="o-from"></div>
       <div class="fld"><label for="o-to"><span data-t>To</span></label><input type="date" id="o-to"></div>
       <div class="fld"><label for="o-dealer"><span data-t>Dealer</span></label><select id="o-dealer"></select></div>
-      <div class="fld"><label for="o-depot"><span data-t>Depot</span></label><select id="o-depot"><option value="*">All depots</option><option>Transport Nagar</option><option>Harrawala</option><option>Doiwala</option><option value="-">No depot yet</option></select></div>
+      <div class="fld"><label for="o-depot"><span data-t>Depot</span></label><select id="o-depot"><option value="*">All depots</option><option>Transport Nagar</option><option>Harrawala</option><option>Doiwala</option><option value="JK Factory">JK Factory (direct)</option><option value="-">No depot yet</option></select></div>
       <div class="fld"><label for="o-status"><span data-t>Status</span></label><select id="o-status"><option value="">All</option><option>Pending</option><option>On hold</option><option>Scheduled</option><option>Dispatched</option><option>Cancelled</option></select></div>
       <div class="fld"><label for="o-q"><span data-t>Search</span></label><input id="o-q" type="search" placeholder="Party, location or phone"></div>
     </div>

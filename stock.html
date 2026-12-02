@@ -417,6 +417,25 @@ body { margin: 0; }
 @media (max-width: 560px) { .linkrow { grid-template-columns: minmax(0, 1fr); } }
 #x-table td.gap, #l-admbox td.gap { color: var(--bad); font-weight: 700; }
 #l-admbox td { white-space: normal; }
+/* daily sheet: the depot's paper layout, for printing (hidden on screen) */
+#printsheet{display:none}
+@media print{
+  @page{size:A4 portrait;margin:10mm}
+  body > *:not(#printsheet){display:none!important}
+  #printsheet{display:block;font:11px/1.25 Arial,Helvetica,sans-serif;color:#000;background:#fff}
+  #printsheet .pg{break-after:page}
+  #printsheet .pg:last-child{break-after:auto}
+  #printsheet h1{font-size:15px;text-align:center;margin:0 0 6px;letter-spacing:.04em}
+  #printsheet table{width:100%;border-collapse:collapse;margin:0 0 10px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #printsheet th,#printsheet td{border:1px solid #000;padding:2px 4px;text-align:right;white-space:nowrap}
+  #printsheet th:first-child,#printsheet td.l,#printsheet .dl th:nth-child(2),#printsheet .tt td:first-child{text-align:left}
+  #printsheet .hd th{background:#e9d5f0}
+  #printsheet td.l{background:#ead9f2;font-weight:600}
+  #printsheet .dt{background:#c9daf0;text-align:left}
+  #printsheet .cb td{background:#ead9f2;font-weight:700}
+  #printsheet .tt td{font-weight:700;background:#cfe0f5}
+  #printsheet .gap td{border:0;height:6px;padding:0}
+}
 </style>
 </head>
 <body>
@@ -575,7 +594,7 @@ body { margin: 0; }
     <div class="panel">
       <div class="phead">
         <h3 id="s-title">Godown stock</h3>
-        <div class="actions"><button class="btn ghost small" id="s-copy" type="button">Copy for WhatsApp</button></div>
+        <div class="actions"><button class="btn ghost small" id="s-copy" type="button">Copy for WhatsApp</button><button class="btn ghost small" data-daily="print" type="button">Print daily sheet</button><button class="btn ghost small" data-daily="xlsx" type="button">Excel daily sheet</button></div>
       </div>
       <div class="tbl-wrap"><table class="sheet" id="s-table"></table></div>
       <pre class="wa" id="s-wa" hidden></pre>
@@ -639,6 +658,8 @@ body { margin: 0; }
             <button type="button" data-m="list" aria-pressed="false">List</button>
           </div>
           <button class="btn ghost small" id="d-copy" type="button">Copy for WhatsApp</button>
+          <button class="btn ghost small" data-daily="print" type="button">Print daily sheet</button>
+          <button class="btn ghost small" data-daily="xlsx" type="button">Excel daily sheet</button>
         </div>
       </div>
       <label class="check"><input id="d-zero" type="checkbox"> Show dealers with zero balance</label>
@@ -1370,9 +1391,7 @@ $("#impFile").addEventListener("change", importFile);
     $('#s-title').textContent = toDMY(asOf) + ' GODOWN STOCK';
     $('#s-sub').textContent = 'Closing position: ' + (opening.rolled ? 'stock carried forward to ' : 'SAP opening stock of ') + toDMY(opening.date) + ' + ' + r.count + ' entries up to ' + toDMY(asOf) + '. Difference = physical − SAP.';
 
-    const thead = el('thead'); const hr = el('tr');
-    hr.append(labTd('STOCK', 'STOCK', 'th'), ...STOCK_ORDER.map((k) => el('th', '', P[k])), el('th', '', 'TOTAL'));
-    thead.appendChild(hr); tbl.appendChild(thead);
+    // as on the depot's paper sheet: no header on top, each depot block carries the product names
     const body = el('tbody');
     const sec = (label, short) => { const tr = el('tr', 'sec'); tr.append(labTd(label, short, 'th'), ...STOCK_ORDER.map((k) => el('th', '', P[k])), el('th', '', 'TOTAL')); body.appendChild(tr); };
     const spacer = () => { const tr = el('tr', 'spacer'); const td = el('td'); td.colSpan = STOCK_ORDER.length + 2; tr.appendChild(td); body.appendChild(tr); };
@@ -1390,7 +1409,7 @@ $("#impFile").addEventListener("change", importFile);
 
     const block = (g) => {
       const s = stockFor(r.stock, g.k);
-      const sr = el('tr', 'sec'); sr.append(labTd(g.sheet, g.short, 'th'), ...STOCK_ORDER.map(() => el('th', '', '')), el('th', '', '')); body.appendChild(sr);
+      const sr = el('tr', 'sec'); sr.append(labTd(g.sheet, g.short, 'th'), ...STOCK_ORDER.map((k) => el('th', '', P[k])), el('th', '', 'TOTAL')); body.appendChild(sr);
       line('SAP IN MT', 'SAP MT', (k) => s[k].sap, { unit: 'mt' });
       line('SAP IN BAGS', 'SAP BAGS', (k) => s[k].sap);
       line('PHYSICAL STOCK IN MT', 'PHY MT', (k) => s[k].phys, { unit: 'mt' });
@@ -1673,6 +1692,86 @@ $("#impFile").addEventListener("change", importFile);
     L.push('', '*TOTAL*: ' + sgn(gt) + ' bags / ' + mt(gt) + ' MT');
     return L.join('\n');
   }
+
+  // ---------- daily sheet: the depot's own paper layout (print and Excel) ----------
+  // Godown stock (TPN, Harrawala, their combined difference, Doiwala, all 3) and the dealer closing balances,
+  // with Transport Nagar and Harrawala merged into one TP+HARRAWALA table, as the depot keeps it on paper.
+  const P0 = { PPC: 'PPC', OPC43: 'OPC 43', SS: 'SS', WSS: 'WSS', BLACK: 'LPP/BLACK', OPC53: 'OPC 53' };   // the six from the start, named as on paper; added products use their short label
+  const PAPER_DEALER = { BLACK: 'PPC BLACK', PPC: 'PPC', OPC53: 'OPC 53', OPC43: 'OPC', WSS: 'W.S', SS: 'S.S' };
+  function dailyData(asOf) {
+    const r = compute(asOf, 'TPN'), recs = recsAt(asOf), G = Object.fromEntries(GODOWNS.map((g) => [g.k, g]));
+    const stock = [];   // {kind:'head'|'row'|'comb'|'gap', label, vals:[...], mt:bool}
+    const head = (label) => stock.push({ kind: 'head', label, vals: STOCK_ORDER.map((k) => P0[k] || DEALER_LABEL[k]).concat('TOTAL') });
+    const row = (label, f, isMt, kind) => { const v = STOCK_ORDER.map(f); stock.push({ kind: kind || 'row', label, vals: v.concat(v.reduce((a, x) => a + x, 0)), mt: isMt }); };
+    const block = (g) => {
+      const s = stockFor(r.stock, g.k);
+      head(g.sheet);
+      row('SAP IN MT', (k) => s[k].sap, true); row('SAP IN BAGS', (k) => s[k].sap);
+      row('PHYSICAL STOCK IN MT', (k) => s[k].phys, true); row('PHYSICAL STOCK IN BAGS', (k) => s[k].phys);
+      row('TOTAL DIFFERENCE PHY. STOCK IN MT', (k) => s[k].phys - s[k].sap, true); row('TOTAL DIFFERENCE PHY. STOCK IN BAGS', (k) => s[k].phys - s[k].sap);
+    };
+    block(G.TPN); block(G.HAR);
+    row('TOTAL OF COMBINE STOCK IN BAGS', (k) => recs.TPN.stockGap[k] + recs.HAR.stockGap[k], false, 'comb');
+    row('TOTAL OF COMBINE STOCK IN MT', (k) => recs.TPN.stockGap[k] + recs.HAR.stockGap[k], true, 'comb');
+    block(G.DOI);
+    const all3 = (k) => BOOKS.reduce((a, b) => a + recs[b.k].stockGap[k], 0);
+    row('TOTAL OF ALL 3 DEPOTS IN BAGS', all3, false, 'comb'); row('TOTAL OF ALL 3 DEPOTS IN MT', all3, true, 'comb');
+    // dealers: TP+Harrawala merged, then Doiwala; only dealers with a balance
+    const merge = (books) => { const m = {}; books.forEach((b) => Object.entries(compute(asOf, b).dealers).forEach(([n, it]) => { const d = m[n] = m[n] || emptyItems(); KEYS.forEach((k) => { d[k] += it[k]; }); })); return m; };
+    const table = (title, dl) => {
+      const rows = Object.entries(dl).map(([name, it]) => ({ name, it, total: KEYS.reduce((a, k) => a + it[k], 0) })).filter((x) => KEYS.some((k) => x.it[k] !== 0))
+        .sort((a, b) => a.total - b.total || a.name.localeCompare(b.name));
+      const tot = emptyItems(); rows.forEach((x) => KEYS.forEach((k) => { tot[k] += x.it[k]; }));
+      return { title, rows, tot, total: KEYS.reduce((a, k) => a + tot[k], 0) };
+    };
+    return { asOf, stock, dealers: [table('TP+HARRAWALA', merge(['TPN', 'HAR'])), table('DOIWALA', merge(['DOI']))] };
+  }
+  const dailyReady = (asOf) => !!(opening && !(origOpening && asOf < windowStart()) && !needLoad(asOf));
+  const num2 = (n) => Math.round(n * 100) / 100;
+  function dailyPrint(D) {
+    let box = document.getElementById('printsheet'); if (!box) { box = el('div'); box.id = 'printsheet'; document.body.appendChild(box); }
+    const e = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    let h = '<div class="pg"><h1>' + toDMY(D.asOf) + ' GODOWN STOCK</h1><table>';
+    D.stock.forEach((x) => {
+      if (x.kind === 'head') h += '<tr class="hd"><th>' + e(x.label) + '</th>' + x.vals.map((v) => '<th>' + e(v) + '</th>').join('') + '</tr>';
+      else h += '<tr' + (x.kind === 'comb' ? ' class="cb"' : '') + '><td class="l">' + e(x.label) + '</td>' + x.vals.map((v) => '<td>' + e(x.mt ? mt(v) : sgn(v)) + '</td>').join('') + '</tr>';
+    });
+    h += '</table></div>';
+    D.dealers.forEach((t) => {
+      h += '<div class="pg"><h1>' + e(t.title) + ' · CLOSING BALANCE</h1><table class="dl"><tr class="hd"><th>DATE</th><th>Dealers</th>' + DEALER_ORDER.map((k) => '<th>' + (PAPER_DEALER[k] || DEALER_LABEL[k]) + '</th>').join('') + '<th>TOTAL</th></tr>';
+      if (!t.rows.length) h += '<tr><td class="dt">' + toDMY(D.asOf) + '</td><td class="l">No balances</td>' + DEALER_ORDER.map(() => '<td></td>').join('') + '<td></td></tr>';
+      t.rows.forEach((x, i) => { h += '<tr><td class="dt">' + (i === 0 ? toDMY(D.asOf) : '') + '</td><td class="l">' + e(x.name) + '</td>' + DEALER_ORDER.map((k) => '<td>' + sgn(x.it[k]) + '</td>').join('') + '<td><b>' + sgn(x.total) + '</b></td></tr>'; });
+      h += '<tr class="tt"><td>TOTAL</td><td></td>' + DEALER_ORDER.map((k) => '<td>' + sgn(t.tot[k]) + '</td>').join('') + '<td>' + sgn(t.total) + '</td></tr>';
+      h += '<tr class="tt"><td>TOTAL MT</td><td></td>' + DEALER_ORDER.map((k) => '<td>' + mt(t.tot[k]) + '</td>').join('') + '<td>' + mt(t.total) + '</td></tr></table></div>';
+    });
+    box.innerHTML = h;
+    setTimeout(() => window.print(), 50);
+  }
+  async function dailyExcel(D) {
+    const X = await loadXLSX(); const wb = X.utils.book_new();
+    const aoa = [[toDMY(D.asOf) + ' GODOWN STOCK']];
+    D.stock.forEach((x) => { if (x.kind === 'head') aoa.push([x.label, ...x.vals]); else aoa.push([x.label, ...x.vals.map((v) => (x.mt ? num2(v / 20) : v))]); });
+    const ws1 = X.utils.aoa_to_sheet(aoa); ws1['!cols'] = [{ wch: 38 }, ...STOCK_ORDER.map(() => ({ wch: 11 })), { wch: 11 }];
+    ws1['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: STOCK_ORDER.length + 1 } }];
+    X.utils.book_append_sheet(wb, ws1, 'Godown stock');
+    D.dealers.forEach((t) => {
+      const a = [[t.title + ' · CLOSING BALANCE'], ['DATE', 'Dealers', ...DEALER_ORDER.map((k) => (PAPER_DEALER[k] || DEALER_LABEL[k])), 'TOTAL']];
+      t.rows.forEach((x, i) => a.push([i === 0 ? toDMY(D.asOf) : '', x.name, ...DEALER_ORDER.map((k) => x.it[k]), x.total]));
+      a.push(['TOTAL', '', ...DEALER_ORDER.map((k) => t.tot[k]), t.total]);
+      a.push(['TOTAL MT', '', ...DEALER_ORDER.map((k) => num2(t.tot[k] / 20)), num2(t.total / 20)]);
+      const ws = X.utils.aoa_to_sheet(a); ws['!cols'] = [{ wch: 11 }, { wch: 34 }, ...DEALER_ORDER.map(() => ({ wch: 10 })), { wch: 10 }];
+      ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: DEALER_ORDER.length + 2 } }];
+      X.utils.book_append_sheet(wb, ws, t.title === 'TP+HARRAWALA' ? 'TP+Harrawala dealers' : 'Doiwala dealers');
+    });
+    saveBook(X, wb, 'DHS_Daily_Sheet_' + D.asOf + '.xlsx');
+  }
+  $$('[data-daily]').forEach((b) => b.addEventListener('click', async () => {
+    const asOf = (state.view === 'dealers' ? $('#d-asof').value : $('#s-asof').value) || todayISO();
+    if (!dailyReady(asOf)) { toast(opening ? 'Pick a date in this month or last month. For older dates use Get Report.' : 'Still loading. Try again in a moment.'); return; }
+    const D = dailyData(asOf);
+    if (b.dataset.daily === 'print') dailyPrint(D);
+    else { try { await dailyExcel(D); toast('Downloaded the daily sheet of ' + toDMY(asOf) + '.'); } catch { toast('Couldn’t make the Excel file. Check the internet and try again.'); } }
+  }));
 
   async function copyText(pre, text) {
     pre.textContent = text; pre.hidden = false;
