@@ -374,6 +374,8 @@
   /* ---- names from the starting sheet (2 Dec 2026) ---- */
   p(/^(.+) \(starting sheet, not in SAP\)$/, m => m[1] + " (शुरुआती शीट, SAP में नहीं)");
   p(/^(.+) \(dashboard name, not matched\)$/, m => m[1] + " (डैशबोर्ड का नाम, मिलाया नहीं)");
+  p(/^(.+) \(SAP code not opened yet\)$/, m => m[1] + " (SAP कोड अभी नहीं खुला)");
+  p(/^(.+) \(first bill (\d\d\.\d\d\.\d{4})\)$/, m => m[1] + " (पहला बिल " + m[2] + ")");
   p(/^linked to (.+)$/, m => m[1] + " से जुड़ा");
   p(/^Opening balance · (.+)$/, m => "शुरुआती बैलेंस · " + m[1].replace(/Transport Nagar|Harrawala|Doiwala/g, dep));
   p(/^These names on your starting dealer sheet weren't linked to a SAP dealer, so each one's opening balance sits on its own row, apart from that dealer's billing and dispatches\. If it's the same dealer as one in SAP, pick it: the opening balance moves onto that dealer and the two rows become one\. If it's a different firm, pick Its own dealer\.(?: (\d+) still to check\.)?$/,
@@ -1548,7 +1550,11 @@
   "Its own dealer (not in SAP)": "अलग डीलर (SAP में नहीं)",
   "its own dealer": "अलग डीलर",
   "same spelling in SAP: picked for you, tap Save": "SAP में यही स्पेलिंग: चुन दिया गया है, सेव टैप करें",
-  "Starting-sheet names saved": "शुरुआती शीट के नाम सेव हो गए"
+  "Starting-sheet names saved": "शुरुआती शीट के नाम सेव हो गए",
+  "New dealer: SAP code not opened yet": "नया डीलर: SAP कोड अभी नहीं खुला",
+  "new dealer: waiting for its SAP code": "नया डीलर: SAP कोड का इंतज़ार",
+  "waiting for its SAP code": "SAP कोड का इंतज़ार",
+  "New in the sale register: is it one of these?": "सेल रजिस्टर में नया: क्या यह इनमें से कोई है?"
   });
 
   window.DHSHindi = { set, add, tr: s => tr(s), get on() { return on; } };
