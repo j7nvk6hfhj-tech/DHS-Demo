@@ -1586,7 +1586,8 @@ async function checkStock(){
 // opened and kept while the dashboard is open (switching headings costs no reads). It keeps nothing on the device.
 function loadStockFrame(){
   const f = $("stockFrame"); if (!f) return null;
-  if (!f.dataset.on) { f.dataset.on = "1"; f.src = "daybook.html"; }
+  // a fresh copy each time Stock is first opened, so an upload shows at once instead of after the browser's 10-minute copy (2 Dec 2026)
+  if (!f.dataset.on) { f.dataset.on = "1"; f.src = "daybook.html?t=" + Date.now(); }
   return f;
 }
 function openStockFrame(){
@@ -2370,7 +2371,7 @@ document.addEventListener("change", async e => {
 /* ---------- Refresh (next to "Live") ----------
    Loads the newer version if one has been uploaded since this page opened; otherwise reconnects every live list
    and reloads the Summary totals, without reloading the page. Change APP_VERSION with every upload. */
-const APP_VERSION = "2026-11-30";
+const APP_VERSION = "2026-12-02";
 async function refreshNow(){
   const b = $("refreshBtn"); if (!b || b.disabled || !S.me) return;
   b.disabled = true; b.classList.add("spin");
