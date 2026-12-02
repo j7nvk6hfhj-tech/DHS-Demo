@@ -10,7 +10,7 @@ settings an Admin keeps on the dashboard (Team page -> Report emails) and sends 
   afresh on the 1st.
 Each email has its own on/off switch and its own list of recipients.
 - Stock upload reminder (30 Nov 2026): once a day after 11:00, if the morning upload of the Daily Stock Book (the sale
-  register and the SAP stock) isn't done, a short email to the person the Admin picked on Stock -> Setup. It says only
+  register, the SAP stock and, from 2 Dec 2026, each depot's physical stock count) isn't done, a short email to the person the Admin picked on Stock -> Setup. It says only
   what is missing, never any figures.
 Test runs (started by hand with "Run workflow") send all three emails at once with [TEST] in the subject
 and don't change what's due.
@@ -418,6 +418,8 @@ def stock_reminder(data, now, cfg):
     missing = []
     if not any(r and ist_day_of(r.get("at")) == today for r in regs): missing.append("the sale register (SAP's Excel file of this month's invoices)")
     if not data.doc("bookSap", today): missing.append("the SAP stock screenshot from the central MIS")
+    uncounted = [n for g, n in (("TPN", "Transport Nagar"), ("HAR", "Harrawala"), ("DOI", "Doiwala")) if not data.doc("bookAudit", today + "_" + g)]
+    if uncounted: missing.append("the physical stock count of " + ", ".join(uncounted))
     if not missing: return None, {"lastStockRemind": today, "lastStockRemindResult": "Done on time"}
     body = f"""Good morning,
 
@@ -429,7 +431,7 @@ Brief shows the same until it's done.
 {FOOTER.replace("An Admin can change who gets this email, and when, on the dashboard under Settings -> Team & emails.", "The Admin picks who gets this reminder on Stock -> Setup.")}
 """
     msg = make_email(f"DHS Logistics: today's stock upload is due ({now.strftime('%d %b')})", body, [to], [])
-    return msg, {"lastStockRemind": today, "lastStockRemindResult": "Reminded " + to + ": " + ", ".join("register" if "register" in m else "SAP stock" for m in missing) + " missing"}
+    return msg, {"lastStockRemind": today, "lastStockRemindResult": "Reminded " + to + ": " + ", ".join("register" if "register" in m else "physical stock" if "physical" in m else "SAP stock" for m in missing) + " missing"}
 
 
 # ---------- the run ----------

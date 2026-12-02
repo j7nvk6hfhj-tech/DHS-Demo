@@ -458,13 +458,19 @@ function briefAlerts(){
   // the Daily Stock Book (30 Nov 2026): the morning upload, its checks, audits due, names to match
   if (book) {
     const v = book.verify && book.verify.date === today ? book.verify : null, reg = book.register, regToday = reg && istDay(Date.parse(reg.at)) === today;
-    if (hour >= cfg.reportBy && (!v || !regToday)) A.push({ title: "Morning upload not done", act: "stock", lines: [
+    const unc = snap.today === today ? (book.uncounted || []) : ["Transport Nagar", "Harrawala", "Doiwala"];
+    if (hour >= cfg.reportBy && (!v || !regToday || unc.length)) A.push({ title: "Morning upload not done", act: "stock", lines: [
       v ? `SAP stock of today: uploaded by ${v.by}, ${fmtDT(Date.parse(v.at))}` : "SAP stock of today: not uploaded",
       regToday ? `Sale register: uploaded ${fmtDT(Date.parse(reg.at))}` : "Sale register: not uploaded today" + (reg ? ` (last ${fmtDT(Date.parse(reg.at))})` : ""),
+      unc.length ? "Physical stock not counted today: " + unc.join(", ") : "Physical stock: all three depots counted",
       `Due by ${cfg.reportBy}:00` + (book.remind ? `. ${book.remind} does it.` : ".") + (snap.today !== today ? " (Stock hasn't been opened today.)" : "")] });
     if (v && v.spot === false) A.push({ title: "This morning's spot check failed", act: "stock", lines: [`${v.by}'s spot-check answer differed from the figure about to be saved. It was looked at again before saving; check today's SAP stock against the screenshot on Stock → Day sheet.`] });
     if (v && v.how === "typed") A.push({ amber: true, title: "This morning's SAP stock was typed by hand", lines: [`${v.by} typed every figure instead of uploading the screenshot, so no picture is kept. Ask for the screenshot and compare.`] });
     else if (v && v.typedRows) A.push({ amber: true, title: "Part of this morning's SAP stock was typed by hand", lines: [`${v.by} typed ${v.typedRows} depot row${v.typedRows > 1 ? "s" : ""} the screenshot reading couldn't find. The screenshot is kept on Stock → Day sheet.`] });
+    // the stock check (2 Dec 2026): physical − SAP should equal the dealer balances
+    const sc = book.stockCheck && book.stockCheck.date === today ? book.stockCheck : null;
+    if (sc && sc.realBags) A.push({ title: `Stock check: ${inr(sc.realBags)} bags not explained`, act: "stock", lines: [...(sc.notes || []).filter(n => !/^CROSS-LIFT/.test(n)),
+      sc.reason ? `Reason${sc.by ? " (" + sc.by + ")" : ""}: ${sc.reason}` : "No reason given yet."] });
     if ((book.checks || []).length) A.push({ title: `${book.checks.length} stock check${book.checks.length > 1 ? "s" : ""} in the last 7 days`, act: "stock", lines: book.checks.slice(0, 8) });
     if ((book.auditsDue || []).length) A.push({ amber: true, title: "Physical stock count due", lines: book.auditsDue.map(x => x + ": count the godown and enter it on Stock → Morning upload → Physical stock.") });
     if (book.unmatchedDash || book.unmatchedProd) A.push({ amber: true, title: "Names to match on Stock → Setup", act: "stock", lines: [
@@ -2334,7 +2340,7 @@ document.addEventListener("change", async e => {
 /* ---------- Refresh (next to "Live") ----------
    Loads the newer version if one has been uploaded since this page opened; otherwise reconnects every live list
    and reloads the Summary totals, without reloading the page. Change APP_VERSION with every upload. */
-const APP_VERSION = "2026-12-02";
+const APP_VERSION = "2026-12-02b";
 async function refreshNow(){
   const b = $("refreshBtn"); if (!b || b.disabled || !S.me) return;
   b.disabled = true; b.classList.add("spin");

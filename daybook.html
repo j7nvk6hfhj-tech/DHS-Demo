@@ -501,6 +501,17 @@ table.sheet.mini .sh { display: none; }
 .colpick { display: grid; gap: 3px; min-width: 0; }
 .colpick .k { font: 600 11.5px var(--f-body); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .colpick small { color: var(--muted); font-size: var(--t-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* the stock check table (2 Dec 2026) */
+table.sheet.ck td, table.sheet.ck th { padding: 4px 8px; font-size: 13px; }
+table.sheet.ck tr.grp td { background: var(--head); font-weight: 700; text-align: left; }
+table.sheet.ck tr.diff td { font-weight: 700; }
+table.sheet.ck td.red { background: var(--bad-soft); color: var(--bad); }
+table.sheet.ck td.amb { background: var(--warn-soft, #fff4d6); color: var(--warn, #9c5700); }
+table.sheet.ck td.st { text-align: center; white-space: nowrap; }
+table.sheet.ck td.st.ok { color: var(--ok); }
+table.sheet.ck td.st.red { background: none; }
+table.sheet.ck td.st.amb { background: none; }
+#ck-reason { min-height: 3.2rem; }
 </style>
 </head>
 <body>
@@ -531,7 +542,7 @@ table.sheet.mini .sh { display: none; }
   <section id="view-up" class="view" aria-labelledby="tab-up">
     <div class="head"><div>
       <h2>Morning upload</h2>
-      <p class="sub">Every morning by 11:00: the sale register and the SAP stock screenshot; the physical stock whenever a depot is counted. The day sheet works out everything else.</p>
+      <p class="sub">Every morning by 11:00: the sale register, the SAP stock screenshot and the physical stock of each depot. Then the stock check shows whether it all adds up.</p>
     </div></div>
     <div id="upStatus" class="upstatus"></div>
     <div class="panel" id="regPanel">
@@ -551,7 +562,7 @@ table.sheet.mini .sh { display: none; }
     </div>
     <div class="panel" id="auditPanel">
       <div class="phead"><div><h3>3 · Physical stock</h3>
-        <p class="hint">The bags physically present in a depot, counted that morning. Pick the depot and fill in each product. From that day the depot carries on from these figures; any difference from the worked-out godown stock is kept and shown on the day sheet. Every depot at least once in 15 days.</p></div></div>
+        <p class="hint">Every morning, the bags physically present in each depot. Pick the depot and fill in each product. The stock check below compares it with SAP and the dealer balances.</p></div></div>
       <div id="a-due" class="stack"></div>
       <form id="auditForm" class="stack" autocomplete="off">
         <div class="row">
@@ -559,10 +570,14 @@ table.sheet.mini .sh { display: none; }
           <div class="field"><label class="lbl" for="a-date">Counted on the morning of</label><input type="date" id="a-date" required></div>
         </div>
         <div id="a-grid" class="ogrid"></div>
-        <div class="field"><label class="lbl" for="a-reason">Note (optional)</label><input id="a-reason" placeholder="e.g. 12 torn bags set aside"></div>
         <div class="actions"><button class="btn" type="submit" id="a-save">Save physical stock</button><span class="hint" id="a-msg"></span></div>
       </form>
       <div id="a-list"></div>
+    </div>
+    <div class="panel" id="ckPanel">
+      <div class="phead"><div><h3>4 · Stock check</h3>
+        <p class="hint">Once today's three inputs are in: physical − SAP should equal the dealer balances, for Transport Nagar, Harrawala, the two together and Doiwala. Red is stock not explained; amber is a cross-lift (billed at one godown, loaded at the other).</p></div></div>
+      <div id="ck-box" class="stack"></div>
     </div>
   </section>
 
@@ -592,12 +607,12 @@ table.sheet.mini .sh { display: none; }
     <div class="head"><div><h2>Reports</h2>
       <p class="sub">Downloads, adjustments and changes in the sale register.</p></div></div>
     <div class="panel">
-      <div class="phead"><div><h3>Download</h3><p class="hint">Excel files: the godown opening stock of a day (SAP, physical and the difference, in your usual layout), a day sheet, or a whole month by dealer.</p></div></div>
+      <div class="phead"><div><h3>Download</h3><p class="hint">Excel files. Stock &amp; dealer balances: your two usual sheets at the end of the date picked (the start of the next day): godown stock (SAP, physical, difference) and each dealer's closing balance. Also a day sheet, or a whole month by dealer.</p></div></div>
       <div class="row">
         <div class="field"><label class="lbl" for="r-day">Day sheet of</label><input type="date" id="r-day"></div>
         <div class="field"><label class="lbl" for="r-month">Month by dealer</label><input type="month" id="r-month"></div>
       </div>
-      <div class="actions"><button class="btn" id="r-openBtn" type="button">Download the godown opening stock</button><button class="btn ghost" id="r-dayBtn" type="button">Download the day sheet</button><button class="btn ghost" id="r-monthBtn" type="button">Download the month</button></div>
+      <div class="actions"><button class="btn" id="r-openBtn" type="button">Download stock &amp; dealer balances (end of the day)</button><button class="btn ghost" id="r-dayBtn" type="button">Download the day sheet</button><button class="btn ghost" id="r-monthBtn" type="button">Download the month</button></div>
       <p class="hint" id="r-msg"></p>
     </div>
     <div class="panel" id="adjPanel">
@@ -654,9 +669,9 @@ table.sheet.mini .sh { display: none; }
       <div class="actions"><button class="btn" id="m-dealSave" type="button">Save dealers</button><span class="hint" id="m-dealMsg"></span></div>
     </div>
     <div class="panel">
-      <div class="phead"><div><h3>11:00 reminder</h3><p class="hint">If the morning upload isn't done by 11:00, this person gets an email and your Brief shows it.</p></div></div>
+      <div class="phead"><div><h3>11:00 reminder</h3><p class="hint">If the morning upload (sale register, SAP stock and physical stock) isn't done by 11:00, this person gets an email and your Brief shows it.</p></div></div>
       <div class="row"><div class="field"><label class="lbl" for="s-remind">Morning upload done by</label><select id="s-remind"></select></div>
-        <div class="field"><label class="lbl" for="s-every">Count each depot every (days)</label><input id="s-every" type="number" min="7" max="60" step="1"></div></div>
+</div>
       <div class="actions"><button class="btn" id="s-remindSave" type="button">Save</button><span class="hint" id="s-remindMsg"></span></div>
     </div>
     <div class="panel">
@@ -954,6 +969,7 @@ function showView(v){
 
 function renderAll(){
   renderStatus(); renderDay(); renderReports(); if (isAdmin) renderSetup();
+  renderCheckInto($("#ck-box"), days.get(istDay()), true);
   const b = $("#banner"), notes = [];
   if (!setup.start || !opening) notes.push(isAdmin ? "The book hasn't started yet. Under Setup, pick the starting day and paste each depot's dealer sheet of that morning." : "The book hasn't started yet. The Admin sets the starting day under Setup.");
   if (isAdmin && (issues.cols.size || issues.mats.size)) notes.push("Some SAP product names aren't matched to your products yet: see Setup → Products.");
@@ -967,9 +983,11 @@ function renderStatus(){
   const regLine = reg ? `Sale register: uploaded ${whenOf(reg.at)} by ${esc(nameOfEmail(reg.by))}, invoices up to ${dmy(reg.upto)}` + (istDay(Date.parse(reg.at)) === today ? "" : " (not uploaded today yet)") : "Sale register: not uploaded yet";
   const sapLine = s ? `SAP stock of ${dmy(today)}: saved ${whenOf(s.at)} by ${esc(nameOfEmail(s.by))}` + (s.how === "photo" ? ` · ${s.corrected ? s.corrected.length : 0} figure${(s.corrected || []).length === 1 ? "" : "s"} corrected` : " · typed by hand") + ` · spot check ${(s.spot || []).length ? ((s.spot || []).every(x => x.ok) ? "✓" : "✗ failed") : "—"}`
     : `SAP stock of ${dmy(today)}: not uploaded yet` + (new Date(Date.now() + 19800000).getUTCHours() >= 11 ? " (it was due by 11:00)" : " (due by 11:00)");
-  const done = s && reg && istDay(Date.parse(reg.at)) === today;
-  box.className = "status " + (done ? "ok" : s || reg ? "none" : "bad");
-  box.innerHTML = `${done ? "Today's upload is done" : "Today's upload isn't complete"}<small>${regLine}</small><small>${sapLine}</small>`;
+  const counted = DEPK.filter(g => audits.get(today + "_" + g)), left = DEPK.filter(g => !counted.includes(g));
+  const physLine = !left.length ? "Physical stock: all three depots counted today" : counted.length ? "Physical stock: counted " + counted.map(g => DLAB[g]).join(", ") + "; not yet " + left.map(g => DLAB[g]).join(", ") : "Physical stock: not counted today yet";
+  const done = s && reg && istDay(Date.parse(reg.at)) === today && !left.length;
+  box.className = "status " + (done ? "ok" : s || reg || counted.length ? "none" : "bad");
+  box.innerHTML = `${done ? "Today's upload is done" : "Today's upload isn't complete"}<small>${regLine}</small><small>${sapLine}</small><small>${esc(physLine)}</small>`;
 }
 const lastRegister = () => [...sales.values()].sort((a, b) => String(a.at).localeCompare(String(b.at))).pop() || null;
 const nameOfEmail = em => { const m = members.find(x => x.email === em); return (m && m.name) || em || ""; };
@@ -1002,6 +1020,8 @@ function renderDay(){
   st.append(line);
   // depots
   for (const g of DEPK) box.append(depotCard(s, g));
+  const cp = el("div", "panel"); cp.append(el("div", "phead")); cp.firstChild.append(el("div")); cp.firstChild.firstChild.append(el("h3", "", "Stock check (this morning)"), el("p", "hint", "Physical − SAP should equal the dealer balances."));
+  const cb = el("div", "stack"); cp.append(cb); renderCheckInto(cb, s, false); box.append(cp);
   // dealers
   renderDealers(s);
 }
@@ -1501,23 +1521,19 @@ async function handleScreenshot(f){
 
 /* ---------- reports ---------- */
 function renderReports(){
-  if (!$("#r-day").value) $("#r-day").value = $("#d-date").value || istDay();
+  if (!$("#r-day").value) $("#r-day").value = addDay(istDay(), -1);   // the usual sheet: the day that has just ended
   if (!$("#r-month").value) $("#r-month").value = istDay().slice(0, 7);
   // audits due
   const due = $("#a-due"); due.replaceChildren();
-  const every = Number(setup.auditEvery) || 15, today = istDay();
-  for (const d of DEP) {
-    const last = [...audits.values()].filter(a => a.g === d.k).map(a => a.date).sort().pop() || "";
-    const from = last || setup.start; if (!from) continue;
-    const left = every - Math.round((Date.parse(today) - Date.parse(from)) / 864e5);
-    due.append(el("p", left <= 0 ? "err" : "hint", d.label + ": " + (last ? "last counted " + dmy(last) : "not counted since the book started") + (left <= 0 ? " · due now" : " · next due in " + left + (left === 1 ? " day" : " days"))));
-  }
+  const today = istDay();   // counted every morning (2 Dec 2026)
+  for (const d of DEP) { const a = audits.get(today + "_" + d.k);
+    due.append(el("p", a ? "saved-note" : "err", d.label + ": " + (a ? "counted today by " + nameOfEmail(a.by) + " ✓" : "not counted today yet"))); }
   const ds = $("#a-depSel"); if (!ds.childElementCount) for (const d of DEP) { const o = el("option", "", d.label); o.value = d.k; ds.append(o); }
   if (!$("#a-date").value) $("#a-date").value = today;
   renderAuditGrid();
   $("#auditForm").hidden = !canEdit;
   const al = $("#a-list"); al.replaceChildren();
-  const list = [...audits.values()].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 12);
+  const list = [...audits.values()].filter(a => DEPK.includes(a.g)).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 12);
   if (list.length) { const ul = el("ul", "chg"); for (const a of list) ul.append(el("li", "", `${dmy(a.date)} · ${DLAB[a.g]} · by ${nameOfEmail(a.by)} · ` + (!a.expected ? "difference on the day sheet" : Object.entries(addTo(copyOf(a.counts), a.expected, -1)).filter(([, v]) => v).map(([k, v]) => pname(k) + " " + signed(v)).join(", ") || "matched") + (a.reason ? " · " + a.reason : ""))); al.append(ul); }
   // adjustments
   $("#adjForm").hidden = !isAdmin;
@@ -1587,10 +1603,10 @@ async function onAudit(e){
   const s = days.get(date), known = !!(s && s.dep);
   const expected = !known ? null : s.dep[g].audit ? addTo(copyOf(s.dep[g].gO), s.dep[g].auditDiff || {}, -1) : copyOf(s.dep[g].gO);
   for (const p of PRODS) if (counts[p.key] == null) counts[p.key] = 0;
-  const diff = expected ? addTo(copyOf(counts), expected, -1) : {}, reason = $("#a-reason").value.trim();
+  const diff = expected ? addTo(copyOf(counts), expected, -1) : {}, reason = $("#a-reason") ? $("#a-reason").value.trim() : "";
   msg.textContent = "Saving…";
   try { await setDoc(doc(fdb, "bookAudit", date + "_" + g), { date, g, counts, expected, reason, by: me, at: new Date().toISOString() });
-    await forgetFrom(date); msg.textContent = ""; $("#a-reason").value = ""; for (const i of $("#a-grid").querySelectorAll("input")) i.value = "";
+    await forgetFrom(date); msg.textContent = ""; if ($("#a-reason")) $("#a-reason").value = ""; for (const i of $("#a-grid").querySelectorAll("input")) i.value = "";
     toast("Physical stock saved: " + DLAB[g] + ", " + dmy(date)); await refresh();
     if (!known) msg.textContent = "Saved. The difference from the worked-out stock shows on the day sheet once the SAP stock of " + dmy(date) + " is uploaded.";
   } catch (err) { msg.textContent = err && err.code === "permission-denied" ? "Not allowed." : "Couldn't save. Check your connection and try again."; }
@@ -1630,13 +1646,13 @@ function zipStore(files){   // [{name, data: Uint8Array}] -> Uint8Array (a plain
 const XSTYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
 <numFmts count="2"><numFmt numFmtId="164" formatCode="0.00"/><numFmt numFmtId="165" formatCode="0"/></numFmts>
-<fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="12"/><name val="Calibri"/></font></fonts>
-<fills count="6"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>
+<fonts count="7"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="12"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FF9C0006"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FF375623"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FF9C5700"/><name val="Calibri"/></font></fonts>
+<fills count="13"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>
 <fill><patternFill patternType="solid"><fgColor rgb="FFE4D7F0"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF2C9E6"/></patternFill></fill>
-<fill><patternFill patternType="solid"><fgColor rgb="FF8EB4E3"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEFEAF6"/></patternFill></fill></fills>
-<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FF808080"/></left><right style="thin"><color rgb="FF808080"/></right><top style="thin"><color rgb="FF808080"/></top><bottom style="thin"><color rgb="FF808080"/></bottom><diagonal/></border></borders>
+<fill><patternFill patternType="solid"><fgColor rgb="FF8EB4E3"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEFEAF6"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FF3A3A3A"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFC7CE"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE2EFDA"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF2CC"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF2F2F2"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFCE4E4"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF4D6"/></patternFill></fill></fills>
+<borders count="4"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FF808080"/></left><right style="thin"><color rgb="FF808080"/></right><top style="thin"><color rgb="FF808080"/></top><bottom style="thin"><color rgb="FF808080"/></bottom><diagonal/></border><border><left style="thin"><color rgb="FFD9D9D9"/></left><right style="thin"><color rgb="FFD9D9D9"/></right><top style="thin"><color rgb="FFD9D9D9"/></top><bottom style="thin"><color rgb="FFD9D9D9"/></bottom><diagonal/></border><border><left/><right/><top/><bottom style="medium"><color rgb="FF595959"/></bottom><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="13">
+<cellXfs count="32">
 <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
 <xf numFmtId="0" fontId="2" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>
 <xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>
@@ -1650,27 +1666,48 @@ const XSTYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <xf numFmtId="164" fontId="1" fillId="4" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>
 <xf numFmtId="165" fontId="1" fillId="4" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>
 <xf numFmtId="0" fontId="2" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>
+<xf numFmtId="0" fontId="0" fillId="3" borderId="1" xfId="0" applyFill="1" applyBorder="1"/>
+<xf numFmtId="0" fontId="3" fillId="6" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>
+<xf numFmtId="164" fontId="4" fillId="7" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>
+<xf numFmtId="165" fontId="4" fillId="7" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>
+<xf numFmtId="0" fontId="0" fillId="9" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment wrapText="1" vertical="center"/></xf>
+<xf numFmtId="0" fontId="4" fillId="7" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>
+<xf numFmtId="0" fontId="5" fillId="8" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>
+<xf numFmtId="0" fontId="2" fillId="0" borderId="3" xfId="0" applyFont="1" applyBorder="1"/>
+<xf numFmtId="0" fontId="1" fillId="10" borderId="2" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="2" xfId="0" applyBorder="1" applyAlignment="1"><alignment indent="1" vertical="center"/></xf>
+<xf numFmtId="165" fontId="0" fillId="0" borderId="2" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="1" fillId="0" borderId="2" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment indent="1" vertical="center"/></xf>
+<xf numFmtId="165" fontId="1" fillId="0" borderId="2" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="165" fontId="4" fillId="11" borderId="2" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="5" fillId="0" borderId="2" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="4" fillId="0" borderId="2" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="2" xfId="0" applyBorder="1" applyAlignment="1"><alignment wrapText="1" vertical="center" indent="1"/></xf>
+<xf numFmtId="0" fontId="6" fillId="0" borderId="2" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="165" fontId="6" fillId="12" borderId="2" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
 </cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`;
-function xlsxBook(sheetName, rows, widths, merges){   // rows: [[{v, s}]] -> Uint8Array of an .xlsx file
+function xlsxBook(sheets){   // [{name, rows: [[{v, s}]], widths, merges}] -> Uint8Array of an .xlsx file
   const esc = t => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const col = i => { let s = ""; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
-  const body = rows.map((r, ri) => `<row r="${ri + 1}">` + r.map((c, ci) => { if (!c) return ""; const ref = col(ci) + (ri + 1), st = c.s ? ` s="${c.s}"` : "";
-    if (typeof c.v === "number") return `<c r="${ref}"${st}><v>${Math.round(c.v * 100) / 100}</v></c>`;
-    return `<c r="${ref}"${st} t="inlineStr"><is><t xml:space="preserve">${esc(c.v == null ? "" : c.v)}</t></is></c>`; }).join("") + `</row>`).join("");
-  const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>`
-    + `<cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>${body}</sheetData>`
-    + (merges.length ? `<mergeCells count="${merges.length}">${merges.map(m => `<mergeCell ref="${m}"/>`).join("")}</mergeCells>` : "")
-    + `<pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`;
-  const X = s => new TextEncoder().encode(s);
+  const sheetXml = ({ rows, widths, merges }) => {
+    const body = rows.map((r, ri) => `<row r="${ri + 1}"${r.ht ? ` ht="${r.ht}" customHeight="1"` : ""}>` + r.map((c, ci) => { if (!c) return ""; const ref = col(ci) + (ri + 1), st = c.s ? ` s="${c.s}"` : "";
+      if (typeof c.v === "number") return `<c r="${ref}"${st}><v>${Math.round(c.v * 100) / 100}</v></c>`;
+      return `<c r="${ref}"${st} t="inlineStr"><is><t xml:space="preserve">${esc(c.v == null ? "" : c.v)}</t></is></c>`; }).join("") + `</row>`).join("");
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>`
+      + `<cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>${body}</sheetData>`
+      + (merges.length ? `<mergeCells count="${merges.length}">${merges.map(m => `<mergeCell ref="${m}"/>`).join("")}</mergeCells>` : "")
+      + `<pageSetup orientation="portrait" fitToWidth="1" fitToHeight="0"/></worksheet>`;
+  };
+  const X = s => new TextEncoder().encode(s), n = sheets.length;
   return zipStore([
-    { name: "[Content_Types].xml", data: X(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`) },
+    { name: "[Content_Types].xml", data: X(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`) },
     { name: "_rels/.rels", data: X(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`) },
-    { name: "xl/workbook.xml", data: X(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${esc(sheetName)}" sheetId="1" r:id="rId1"/></sheets></workbook>`) },
-    { name: "xl/_rels/workbook.xml.rels", data: X(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`) },
+    { name: "xl/workbook.xml", data: X(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheets.map((sh, i) => `<sheet name="${esc(sh.name.slice(0, 31))}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("")}</sheets></workbook>`) },
+    { name: "xl/_rels/workbook.xml.rels", data: X(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("")}<Relationship Id="rId${n + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`) },
     { name: "xl/styles.xml", data: X(XSTYLES) },
-    { name: "xl/worksheets/sheet1.xml", data: X(sheet) },
+    ...sheets.map((sh, i) => ({ name: `xl/worksheets/sheet${i + 1}.xml`, data: X(sheetXml(sh)) })),
   ]);
 }
 // columns in the office's order: PPC, OPC 43, SS, WSS, LPP/BLACK, OPC 53, OPC FAST SET (then any other product)
@@ -1680,11 +1717,86 @@ function openingCols(){
   for (const p of PRODS) if (!cols.some(([k]) => k === p.key)) cols.push([p.key, String(p.label || p.name).toUpperCase()]);
   return cols;
 }
-function openingRows(s){
+/* ---------- the stock check (2 Dec 2026) ----------
+   Every bag in a godown is in SAP stock or belongs to a dealer, so physical − SAP must equal the dealers' balances.
+   Checked for Transport Nagar, Harrawala, the two together, and Doiwala, for the morning of a day (its opening). A
+   difference at TP or Harrawala alone that cancels out together is a cross-lift (billed at one, loaded at the other).
+   The reason is written once per morning on Morning upload (kept as bookAudit/<date>_CHECK, so no new database rules). */
+const checkCols = () => openingCols();
+function stockCheck(s){
+  const cols = checkCols(), groups = [];
+  const mk = gs => {
+    const pd = cols.map(([k]) => gs.reduce((a, g) => a + ((s.dep[g].gO[k] || 0) - (s.dep[g].sapO[k] || 0)), 0));
+    const dl = cols.map(([k]) => gs.reduce((a, g) => a + Object.values(s.dealers[g] || {}).reduce((b, v) => b + ((v.o || {})[k] || 0), 0), 0));
+    groups.push({ gs, who: gs.length > 1 ? "TP + Harrawala together" : DLAB[gs[0]], pd, dl, ne: cols.map((_, i) => pd[i] - dl[i]) });
+  };
+  mk(["TPN"]); mk(["HAR"]); mk(["TPN", "HAR"]); mk(["DOI"]);
+  const both = groups[2];
+  for (const c of groups) {
+    const pair = c.gs.length === 1 && both.gs.includes(c.gs[0]);
+    c.cross = c.ne.map((v, i) => !!(pair && v && !both.ne[i]));
+    c.real = c.ne.map((v, i) => !!(v && !c.cross[i]));
+    c.status = c.real.some(Boolean) ? "Not explained" : c.cross.some(Boolean) ? "Cross-lift" : "Matches";
+  }
+  const rec = audits.get(s.date + "_CHECK") || null;
+  const depNotes = DEPK.map(g => s.dep[g].audit && s.dep[g].audit.reason ? DLAB[g] + ": " + s.dep[g].audit.reason : "").filter(Boolean).join(" · ");
+  const reason = (rec && rec.reason) || depNotes || "";
+  const counted = Object.fromEntries(DEPK.map(g => [g, !!s.dep[g].audit]));
+  const fmtB = n => (n > 0 ? "+" : n < 0 ? "−" : "") + inr(Math.abs(n)), mt = n => (Math.round((n || 0) * 5) / 100).toFixed(2);
+  const notes = [];
+  for (const c of [both, groups[3]]) if (c.real.some(Boolean)) {
+    const what = c.ne.map((v, i) => v ? fmtB(v) + " bags " + cols[i][1] + " (" + mt(v) + " MT)" : "").filter(Boolean).join(", ");
+    const split = c.gs.length > 1 ? " (" + c.ne.map((v, i) => v ? cols[i][1] + ": " + groups.slice(0, 2).map(x => DLAB[x.gs[0]] + " " + fmtB(x.ne[i])).join(", ") : "").filter(Boolean).join("; ") + ")" : "";
+    notes.push({ kind: "real", who: c.who, text: c.who.toUpperCase() + ": " + what + " not explained" + split + "." });
+  }
+  const xl = cols.map(([, l], i) => !both.ne[i] && (groups[0].ne[i] || groups[1].ne[i]) ? l + ": Transport Nagar " + fmtB(groups[0].ne[i]) + ", Harrawala " + fmtB(groups[1].ne[i]) : "").filter(Boolean);
+  if (xl.length) notes.push({ kind: "cross", text: "CROSS-LIFT: " + xl.join("; ") + ". Cancels out together: billed at one godown, loaded at the other. Nothing missing." });
+  const realBags = [both, groups[3]].reduce((a, c) => a + c.ne.reduce((x, v, i) => x + (c.real[i] ? Math.abs(v) : 0), 0), 0);
+  return { cols, groups, notes, reason, rec, counted, realBags, anyReal: realBags > 0, fmtB };
+}
+
+function checkTable(ck){
+  const t = el("table", "sheet mini ck"), th = el("thead"), tr = el("tr");
+  [["", ""], ...ck.cols.map(([, l]) => [l, l]), ["TOTAL", "Total"], ["STATUS", "Status"]].forEach(([a]) => tr.append(el("th", "", a))); th.append(tr); t.append(th);
+  const tb = el("tbody"), sm = a => a.reduce((x, y) => x + y, 0);
+  for (const c of ck.groups) {
+    const h = el("tr", "grp"), hc = el("td", "", c.who); hc.colSpan = ck.cols.length + 3; h.append(hc); tb.append(h);
+    const row = (lab, vals, cls, last) => { const r = el("tr", cls || ""); r.append(el("td", "", lab)); vals.forEach((v, i) => r.append(el("td", "num" + (cls === "diff" ? (c.real[i] ? " red" : c.cross[i] ? " amb" : "") : ""), inr(v))));
+      const tt = sm(vals); r.append(el("td", "num" + (cls === "diff" && tt ? (c.real.some(Boolean) ? " red" : " amb") : ""), inr(tt)), last || el("td")); tb.append(r); };
+    row("Physical − SAP", c.pd); row("Dealer balances", c.dl);
+    row("Difference", c.ne, "diff", el("td", "st " + (c.status === "Matches" ? "ok" : c.status === "Cross-lift" ? "amb" : "red"), c.status));
+  }
+  t.append(tb); const w = el("div", "tbl-wrap"); w.append(t); return w;
+}
+function renderCheckInto(box, s, editable){
+  box.replaceChildren();
+  if (!s || !s.dep) { box.append(el("p", "hint", "Shows once that morning's SAP stock is in.")); return; }
+  const ck = stockCheck(s), unc = DEPK.filter(g => !ck.counted[g]);
+  if (unc.length) box.append(el("p", "err", "Physical stock not counted yet: " + unc.map(g => DLAB[g]).join(", ") + ". Until it's counted, its physical stock is only worked out, so the check means little for it."));
+  box.append(el("p", ck.anyReal ? "err strong" : "saved-note", ck.anyReal ? "Not explained: " + inr(ck.realBags) + " bags. Physical − SAP doesn't equal the dealer balances." : "Physical − SAP equals the dealer balances ✓"));
+  box.append(checkTable(ck));
+  for (const n of ck.notes) box.append(el("p", n.kind === "real" ? "err" : "hint", n.text));
+  if (!ck.anyReal) return;
+  if (!editable || !canEdit) { box.append(el("p", "hint", "Reason: " + (ck.reason || "none written") + (ck.rec ? " (" + nameOfEmail(ck.rec.by) + ", " + timeOf(ck.rec.at) + ")" : ""))); return; }
+  const f = el("div", "field"), lab = el("label", "lbl", "Why doesn't this match?"), ta = el("textarea"); ta.id = "ck-reason"; lab.htmlFor = ta.id;
+  ta.rows = 2; ta.placeholder = "e.g. 3 trolleys of PPC unloaded (1 at TP, 2 at Harrawala), not yet received in SAP"; ta.value = (ck.rec && ck.rec.reason) || "";
+  f.append(lab, ta); box.append(f);
+  const a = el("div", "actions"), b = el("button", "btn", "Save reason"), m = el("span", "hint", ck.rec ? "Saved by " + nameOfEmail(ck.rec.by) + " at " + timeOf(ck.rec.at) : "");
+  b.type = "button"; a.append(b, m); box.append(a);
+  b.addEventListener("click", async () => {
+    const reason = ta.value.trim(); if (reason.length < 3) { m.textContent = "Write the reason."; return; }
+    b.disabled = true; m.textContent = "Saving…";
+    try { const rec = { date: s.date, g: "CHECK", counts: {}, reason, by: me, at: new Date().toISOString() };
+      await setDoc(doc(fdb, "bookAudit", s.date + "_CHECK"), rec); audits.set(s.date + "_CHECK", rec);
+      toast("Reason saved"); renderAll(); saveBrief();
+    } catch (e) { b.disabled = false; m.textContent = e && e.code === "permission-denied" ? "Not allowed. Ask the Admin to put you on the Stock list." : "Couldn't save. Check your connection and try again."; }
+  });
+}
+function openingRows(s, label){
   const cols = openingCols(), N = cols.length, mt = n => Math.round((n || 0) * 5) / 100;
   const rows = [], merges = [], DEPNAME = { TPN: "STOCK DEHRADUN TPN", HAR: "STOCK HARRAWALA", DOI: "STOCK DOIWALA" };
   const line = (label, vals, sl, sv) => rows.push([{ v: label, s: sl }, ...vals.map(v => ({ v, s: sv })), { v: vals.reduce((a, b) => a + b, 0), s: sv }]);
-  rows.push([{ v: dmy(s.date), s: 12 }, { v: "GODOWN OPENING STOCK", s: 1 }, ...Array(N).fill({ v: "", s: 1 })]);
+  rows.push([{ v: dmy(label), s: 12 }, { v: "GODOWN OPENING STOCK", s: 1 }, ...Array(N).fill({ v: "", s: 1 })]);
   merges.push("B1:" + String.fromCharCode(66 + N) + "1");
   const sum = {};
   DEPK.forEach((g, gi) => {
@@ -1695,19 +1807,77 @@ function openingRows(s){
     line("TOTAL DIFFERENCE PHY. STOCK IN MT", diff.map(mt), 3, 4); line("TOTAL DIFFERENCE PHY. STOCK IN BAGS", diff, 3, 5);
     diff.forEach((v, i) => { sum[i] = (sum[i] || 0) + v; });
     const all = cols.map((_, i) => sum[i] || 0), last = gi === DEPK.length - 1;
-    if (g === "HAR" || last) { line("TOTAL OF COMBINE STOCK IN BAGS", all, last ? 9 : 6, last ? 11 : 8); line("TOTAL OF COMBINE STOCK IN MT", all.map(mt), last ? 9 : 6, last ? 10 : 7); }
+    if (g === "HAR") { line("TOTAL OF COMBINE STOCK IN BAGS", all, 6, 8); line("TOTAL OF COMBINE STOCK IN MT", all.map(mt), 6, 7); }
+    if (last) { line("TOTAL OF COMBINE STOCK IN BAGS", all, 9, 11); line("TOTAL OF COMBINE STOCK IN MT", all.map(mt), 9, 10); }
   });
-  return { rows, merges, widths: [38, ...Array(N).fill(12), 12] };
+  const main = { name: "Godown stock", rows: rows.splice(0), merges: merges.splice(0), widths: [42, ...Array(N).fill(12), 12] };
+  // the STOCK CHECK (bags), on its own tab: one plain table, then the notes
+  const ck = stockCheck(s), sm = a => a.reduce((x, y) => x + y, 0);
+  rows.push([{ v: dmy(label), s: 12 }, { v: "STOCK CHECK (BAGS): PHYSICAL − SAP SHOULD EQUAL THE DEALER BALANCES", s: 20 }, ...Array(N + 1).fill({ v: "", s: 20 })]);
+  merges.push("B1:" + String.fromCharCode(67 + N) + "1"); rows[0].ht = 22;
+  rows.push([]);
+  rows.push([{ v: "", s: 21 }, ...cols.map(([, l]) => ({ v: l, s: 21 })), { v: "TOTAL", s: 21 }, { v: "STATUS", s: 21 }]); rows[rows.length - 1].ht = 18;
+  for (const c of ck.groups) {
+    const real = c.real.some(Boolean), st = { "Not explained": 28, "Cross-lift": 30, "Matches": 27 }[c.status];
+    rows.push([{ v: c.who.toUpperCase(), s: 24 }, ...Array(N + 2).fill({ v: "", s: 21 })]);
+    const r1 = rows.length; merges.push("A" + r1 + ":" + String.fromCharCode(67 + N) + r1);
+    rows.push([{ v: "Physical − SAP", s: 22 }, ...c.pd.map(v => ({ v, s: 23 })), { v: sm(c.pd), s: 23 }, { v: "", s: 22 }]);
+    rows.push([{ v: "Dealer balances", s: 22 }, ...c.dl.map(v => ({ v, s: 23 })), { v: sm(c.dl), s: 23 }, { v: "", s: 22 }]);
+    const t = sm(c.ne);
+    rows.push([{ v: "Difference", s: 24 }, ...c.ne.map((v, i) => ({ v, s: c.real[i] ? 26 : c.cross[i] ? 31 : 25 })), { v: t, s: !t ? 25 : real ? 26 : 31 }, { v: c.status, s: st }]);
+  }
+  const notes = ck.notes.map(n => n.text);
+  if (ck.anyReal) notes.push("REASON: " + (ck.reason || "none written yet; find it before the next upload.") + (ck.rec ? " (" + nameOfEmail(ck.rec.by) + ")" : ""));
+  const unc = DEPK.filter(g => !ck.counted[g]);
+  if (unc.length) notes.push("NOT COUNTED THAT MORNING: " + unc.map(g => DLAB[g]).join(", ") + ". Their physical stock is worked out, not counted, so the check means little for them.");
+  if (notes.length) {
+    rows.push([]);
+    for (const n of notes) { const r = rows.length + 1; rows.push([{ v: n, s: 29 }, ...Array(N + 2).fill({ v: "", s: 29 })]); merges.push("A" + r + ":" + String.fromCharCode(67 + N) + r); rows[rows.length - 1].ht = 34; }
+  }
+  return [main, { name: "Stock check", rows, merges, widths: [30, ...Array(N).fill(12), 12, 15] }];
 }
+// dealer balances at the end of a day: TP + Harrawala together (one row per dealer), then Doiwala, in the office's order
+function dealerSheetCols(){
+  const fs = guessKey("OPC 43 FAST SET"), want = [["BLACK", "PPC BLACK"], ["PPC", "PPC"], ["OPC53", "OPC53"], ["OPC43", "OPC"], ["WSS", "W.S"], ["SS", "S.S"], [fs, "OPC FAST SET"]];
+  const cols = want.filter(([k]) => k && PRODS.some(p => p.key === k));
+  for (const p of PRODS) if (!cols.some(([k]) => k === p.key)) cols.push([p.key, String(p.label || p.name).toUpperCase()]);
+  return cols;
+}
+function dealerRows(s, label){   // s = the next morning's sheet: its dealers' opening = this day's closing
+  const cols = dealerSheetCols(), N = cols.length, rows = [], merges = [];
+  const clean = id => dealerName(id).replace(/^\s*M\s*\/\s*S\.?\s*/i, "").trim().toUpperCase();
+  const block = (title, gs) => {
+    const by = {};
+    for (const g of gs) for (const [id, v] of Object.entries(s.dealers[g] || {})) addTo(by[id] || (by[id] = {}), v.o);
+    const ids = Object.keys(by).filter(id => !isZero(by[id])).sort((a, b) => clean(a).localeCompare(clean(b)));
+    const r0 = rows.length + 1;
+    rows.push([{ v: "DATE", s: 2 }, { v: title, s: 2 }, { v: "CLOSING BALANCE", s: 1 }, ...Array(N).fill({ v: "", s: 1 })]);
+    merges.push("C" + r0 + ":" + String.fromCharCode(67 + N) + r0);
+    rows.push([{ v: dmy(label), s: 12 }, { v: "Dealers", s: 2 }, ...cols.map(([, l]) => ({ v: l, s: 2 })), { v: "TOTAL", s: 2 }]);
+    const tot = {};
+    for (const id of ids) { const vals = cols.map(([k]) => by[id][k] || 0); vals.forEach((v, i) => { tot[i] = (tot[i] || 0) + v; });
+      rows.push([{ v: "", s: 13 }, { v: id === "UNASSIGNED" ? "DISPATCHES NOT COUNTED BY DEALER" : clean(id), s: 13 }, ...vals.map(v => ({ v, s: 5 })), { v: vals.reduce((a, b) => a + b, 0), s: 5 }]); }
+    if (!ids.length) rows.push([{ v: "", s: 13 }, { v: "No dealer balances", s: 13 }, ...Array(N + 1).fill({ v: 0, s: 5 })]);
+    const t = cols.map((_, i) => tot[i] || 0);
+    rows.push([{ v: "TOTAL", s: 9 }, { v: "", s: 9 }, ...t.map(v => ({ v, s: 11 })), { v: t.reduce((a, b) => a + b, 0), s: 11 }]);
+    rows.push([]);
+  };
+  block("TP+HARRAWALA", ["TPN", "HAR"]);
+  block("DOIWALA", ["DOI"]);
+  return { name: "Dealer balances", rows, merges, widths: [12, 38, ...Array(N).fill(13), 12] };
+}
+// as at the end of the day picked (= the start of the next): that next morning's SAP stock and godown stock, and each
+// dealer's balance after the day's billing and dispatches (the office dates both by the day that has ended; 2 Dec 2026)
 async function downloadOpening(){
-  const date = $("#r-day").value, s = days.get(date), msg = $("#r-msg");
-  if (!s || !s.dep) { msg.textContent = "That day hasn't been worked out (its SAP stock is needed)."; return; }
-  const { rows, merges, widths } = openingRows(s), data = xlsxBook("Opening " + dmy(date), rows, widths, merges);
+  const date = $("#r-day").value, next = date && addDay(date, 1), s = days.get(next), msg = $("#r-msg");
+  if (!date) return;
+  if (!s || !s.dep) { msg.textContent = "The end of " + dmy(date) + " needs the SAP stock of " + dmy(next) + " (uploaded on the morning of " + dmy(next) + ")."; return; }
+  const [stock, check] = openingRows(s, date), data = xlsxBook([stock, dealerRows(s, date), check]);
   window.__LAST_XLSX = data;
   if (window.__DHS_PREVIEW) { msg.textContent = "The file is ready. Excel downloads work on your real site; they're blocked inside this preview."; return; }
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([data], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
-  a.download = "Godown_Opening_Stock_" + date + ".xlsx"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  msg.textContent = "Downloaded the godown opening stock of " + dmy(date) + ".";
+  a.download = "DHS_Stock_and_Dealers_" + date + ".xlsx"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  msg.textContent = "Downloaded the stock and dealer balances at the end of " + dmy(date) + ".";
 }
 function saveBook(X, wb, name){
   if (window.__DHS_PREVIEW) { X.write(wb, { type: "array", bookType: "xlsx" }); return false; }   // the preview can't download
@@ -1920,10 +2090,10 @@ function renderRemind(){
   const s = $("#s-remind"), cur = setup.remind || ""; s.replaceChildren();
   const o0 = el("option", "", "Nobody (Brief only)"); o0.value = ""; s.append(o0);
   for (const m of members.filter(m => m.role !== "viewer")) { const o = el("option", "", (m.name || m.email) + " · " + m.email); o.value = m.email; s.append(o); }
-  s.value = cur; $("#s-every").value = setup.auditEvery || 15;
+  s.value = cur;
 }
 async function saveRemind(){
-  const remind = $("#s-remind").value, every = Math.max(7, Math.min(60, Math.round(Number($("#s-every").value) || 15)));
+  const remind = $("#s-remind").value, every = Number(setup.auditEvery) || 1;
   try { await setDoc(doc(fdb, "bookConfig", "setup"), { ...setup, remind, remindName: nameOfEmail(remind), auditEvery: every }); setup.remind = remind; setup.auditEvery = every; $("#s-remindMsg").textContent = ""; toast("Saved"); renderReports(); }
   catch (e) { $("#s-remindMsg").textContent = "Couldn't save. Only the Admin can change this."; }
 }
@@ -2002,14 +2172,15 @@ async function saveBrief(){
   }
   for (const s of sheets.filter(s => s.date >= addDay(today, -7))) for (const g of DEPK) for (const c of s.dep[g].checks)
     checks.push(`${dmy(s.date)} · ${DLAB[g]} · ${pname(c.k)}: ` + (c.t === "fell" ? `SAP stock fell ${inr(c.n)} bags more than the billing` : c.t === "transit" ? `${inr(c.n)} bags arrived but only ${inr(c.tr)} were in transit` : `godown stock below zero (${signed(c.n)})`));
-  const every = Number(setup.auditEvery) || 15, due = [];
-  for (const g of DEPK) { const lastA = [...audits.values()].filter(a => a.g === g).map(a => a.date).sort().pop();
-    if (!lastA ? Date.parse(today) - Date.parse(setup.start) >= every * 864e5 : Date.parse(today) - Date.parse(lastA) >= every * 864e5) due.push(DLAB[g] + (lastA ? " (last " + dmy(lastA) + ")" : " (none yet)")); }
+  const due = [], uncounted = DEPK.filter(g => !audits.get(today + "_" + g)).map(g => DLAB[g]);
+  const st = days.get(today), ck = st && st.dep ? stockCheck(st) : null;
+  const stockCheckB = ck ? { date: today, realBags: ck.realBags, notes: ck.notes.map(n => n.text), reason: ck.reason, by: ck.rec ? nameOfEmail(ck.rec.by) : "",
+    uncounted: DEPK.filter(g => !ck.counted[g]).map(g => DLAB[g]) } : null;
   const s0 = sap.get(today), verify = s0 ? { date: today, by: nameOfEmail(s0.by), at: s0.at, how: s0.how, corrected: (s0.corrected || []).length, flagged: s0.flagged || 0, typedRows: (s0.typedRows || []).length, spot: (s0.spot || []).length ? (s0.spot || []).every(x => x.ok) : null } : null;
   const reg = lastRegister();
   const rec = { today, at: Date.now(), by: me, reports: Object.fromEntries(DEPK.map(g => [g, [...sap.keys()].sort().pop() || ""])), stock, pend, recon: {}, tally: {}, gaps: [],
     corrections: adjusts.filter(a => a.date.slice(0, 7) === m).map(a => ({ date: a.date, godown: a.g, what: a.who === "GODOWN" ? "Godown stock" : dealerName(a.who), bags: a.bags, reason: a.reason, by: a.by })),
-    book: { day: last.date, status: last.status, verify, checks: checks.slice(0, 20), auditsDue: due, unmatchedDash: issues.dash.size,
+    book: { day: last.date, status: last.status, verify, checks: checks.slice(0, 20), auditsDue: due, uncounted, stockCheck: stockCheckB, unmatchedDash: issues.dash.size,
       unmatchedProd: issues.cols.size + issues.mats.size, register: reg ? { at: reg.at, upto: reg.upto } : null, remind: setup.remindName || "" } };
   const key = JSON.stringify({ ...rec, at: 0 });
   if (key === briefKey) return; briefKey = key;
@@ -2071,7 +2242,7 @@ $("#s-remindSave").addEventListener("click", saveRemind);
 $("#cap-save").addEventListener("click", saveCapacity);
 $("#accList").addEventListener("change", onAccess);
 $("#s-recount").addEventListener("click", recount);
-if (window.__DHS_PREVIEW) window.__BOOK = { handleRegister, handleScreenshot, loadXLSX, showView, SAPCOLS, DEP };
+if (window.__DHS_PREVIEW) window.__BOOK = { handleRegister, handleScreenshot, loadXLSX, showView, SAPCOLS, DEP, days: () => days };
 $("#oldLedger").addEventListener("click", e => { if (window.__OLD_LEDGER) { e.preventDefault(); window.__OLD_LEDGER(); } });
 </script>
 </body>

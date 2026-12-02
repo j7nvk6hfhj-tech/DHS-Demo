@@ -257,6 +257,8 @@
   p(R("In progress: " + DD), m => "चालू: " + m[1]);
   p(R("Column (\\d+)"), m => "कॉलम " + m[1]);
   p(R("Downloaded the godown opening stock of " + DD + "\\."), m => m[1] + " का गोदाम ओपनिंग स्टॉक डाउनलोड हुआ।");
+  p(R("Downloaded the stock and dealer balances at the end of " + DD + "\\."), m => m[1] + " के अंत का स्टॉक और डीलर बैलेंस डाउनलोड हुआ।");
+  p(R("The end of " + DD + " needs the SAP stock of " + DD + " \\(uploaded on the morning of " + DD + "\\)\\."), m => m[1] + " के अंत के लिए " + m[2] + " का SAP स्टॉक चाहिए (" + m[3] + " की सुबह अपलोड होता है)।");
   p(R("Fill in every product, 0 if there are none\\. Still blank: (.+)\\."), m => "हर प्रोडक्ट भरें, न हो तो 0। अभी खाली: " + m[1] + "।");
   p(R("Product in column (\\d+)"), m => "कॉलम " + m[1] + " का प्रोडक्ट");
   p(R("e\\.g\\. (.+?): ([+−-]?[\\d,]+)"), m => "जैसे " + m[1] + ": " + m[2]);
@@ -356,6 +358,25 @@
   p(R("Reading the depots… (\\d+)%"), m => "डिपो पढ़े जा रहे हैं… " + m[1] + "%");
   p(R("Loading the reader… (\\d+)%"), m => "पढ़ने वाला लोड हो रहा है… " + m[1] + "%");
   p(R("Done (\\d+)%"), m => "हो गया " + m[1] + "%");
+
+  /* ---- the stock check (2 Dec 2026) ---- */
+  const DL = "(Transport Nagar|Harrawala|Doiwala)", deps = s => s.split(", ").map(dep).join(", ");
+  p(new RegExp("^" + DL + ": counted today by (.+) ✓$"), m => dep(m[1]) + ": आज " + m[2] + " ने गिना ✓");
+  p(new RegExp("^" + DL + ": not counted today yet$"), m => dep(m[1]) + ": आज अभी गिना नहीं गया");
+  p(/^Physical stock: counted (.+); not yet (.+)$/, m => "फ़िज़िकल स्टॉक: गिने गए " + deps(m[1]) + "; अभी नहीं " + deps(m[2]));
+  p(/^Physical stock not counted yet: (.+)\. Until it's counted, its physical stock is only worked out, so the check means little for it\.$/,
+    m => "फ़िज़िकल स्टॉक अभी नहीं गिना: " + deps(m[1]) + "। गिनती होने तक इसका फ़िज़िकल स्टॉक सिर्फ़ निकाला हुआ है, इसलिए इसकी जाँच का मतलब कम है।");
+  p(/^Not explained: ([\d,]+) bags\. Physical − SAP doesn't equal the dealer balances\.$/, m => "हिसाब नहीं मिला: " + m[1] + " बैग। फ़िज़िकल − SAP डीलर बैलेंस के बराबर नहीं है।");
+  const bagsHi = s => s.replace(/([+−-]?[\d,]+) bags (.+?) \(([\d.]+) MT\)/g, (_, n, pr, t) => n + " बैग " + pr + " (" + t + " MT)")
+    .replace(/Transport Nagar|Harrawala|Doiwala/g, dep);
+  p(/^(TP \+ HARRAWALA TOGETHER|DOIWALA|TRANSPORT NAGAR|HARRAWALA): (.+?) not explained(?: \((.+)\))?\.$/,
+    m => (m[1] === "TP + HARRAWALA TOGETHER" ? "TP + हर्रावाला मिलाकर" : dep(m[1])) + ": " + bagsHi(m[2]) + " का हिसाब नहीं मिला" + (m[3] ? " (" + bagsHi(m[3]) + ")" : "") + "।");
+  p(/^Stock check: ([\d,]+) bags not explained$/, m => "स्टॉक जाँच: " + m[1] + " बैग का हिसाब नहीं मिला");
+  p(/^Physical stock not counted today: (.+)$/, m => "आज फ़िज़िकल स्टॉक नहीं गिना: " + deps(m[1]));
+  p(/^Reason \((.+?)\): (.+)$/, m => "कारण (" + m[1] + "): " + m[2]);
+  p(/^Reason: (.+)$/, m => "कारण: " + m[1]);
+  p(/^CROSS-LIFT: (.+)\. Cancels out together: billed at one godown, loaded at the other\. Nothing missing\.$/,
+    m => "क्रॉस-लिफ़्ट: " + bagsHi(m[1]) + "। मिलाकर बराबर: बिल एक गोदाम से, लोडिंग दूसरे से। कुछ कम नहीं।");
 
   /* ---- sentences with bold parts ---- */
   b(/^Fields marked \* are required\. The rest can be added later\.$/, () => '<span class="req">*</span> वाले खाने ज़रूरी हैं। बाकी बाद में भी भर सकते हैं।');
@@ -1485,7 +1506,33 @@
   "Count each depot every (days)": "हर डिपो की गिनती हर (दिन)",
   "Bags counted can't be below 0.": "गिने गए बैग 0 से कम नहीं हो सकते।",
   "Download the godown opening stock": "गोदाम ओपनिंग स्टॉक डाउनलोड करें",
-  "Excel files: the godown opening stock of a day (SAP, physical and the difference, in your usual layout), a day sheet, or a whole month by dealer.": "एक्सेल फ़ाइलें: किसी दिन का गोदाम ओपनिंग स्टॉक (SAP, फ़िज़िकल और अंतर, आपके सामान्य फ़ॉर्मैट में), दिन की शीट, या डीलर-वार पूरा महीना।"
+  "Excel files: the godown opening stock of a day (SAP, physical and the difference, in your usual layout), a day sheet, or a whole month by dealer.": "एक्सेल फ़ाइलें: किसी दिन का गोदाम ओपनिंग स्टॉक (SAP, फ़िज़िकल और अंतर, आपके सामान्य फ़ॉर्मैट में), दिन की शीट, या डीलर-वार पूरा महीना।",
+  "Download stock & dealer balances (end of the day)": "स्टॉक और डीलर बैलेंस डाउनलोड करें (दिन के अंत का)",
+  "Excel files. Stock & dealer balances: your two usual sheets at the end of the date picked (the start of the next day): godown stock (SAP, physical, difference) and each dealer's closing balance. Also a day sheet, or a whole month by dealer.": "एक्सेल फ़ाइलें। स्टॉक और डीलर बैलेंस: चुनी तारीख के अंत (अगले दिन की शुरुआत) की आपकी दोनों सामान्य शीटें: गोदाम स्टॉक (SAP, फ़िज़िकल, अंतर) और हर डीलर का क्लोज़िंग बैलेंस। साथ में दिन की शीट, या डीलर-वार पूरा महीना।",
+  "4 · Stock check": "4 · स्टॉक जाँच",
+  "Dealer balances": "डीलर बैलेंस",
+  "Difference": "अंतर",
+  "Matches": "मेल खाता है",
+  "Not explained": "हिसाब नहीं मिला",
+  "Cross-lift": "क्रॉस-लिफ़्ट",
+  "STATUS": "स्थिति",
+  "Physical − SAP": "फ़िज़िकल − SAP",
+  "Physical − SAP equals the dealer balances ✓": "फ़िज़िकल − SAP डीलर बैलेंस के बराबर है ✓",
+  "Physical − SAP should equal the dealer balances.": "फ़िज़िकल − SAP डीलर बैलेंस के बराबर होना चाहिए।",
+  "TP + Harrawala together": "TP + हर्रावाला मिलाकर",
+  "Why doesn't this match?": "यह मेल क्यों नहीं खाता?",
+  "Save reason": "कारण सेव करें",
+  "Reason saved": "कारण सेव हो गया",
+  "Stock check (this morning)": "स्टॉक जाँच (आज सुबह)",
+  "Shows once that morning's SAP stock is in.": "उस सुबह का SAP स्टॉक आने पर दिखेगा।",
+  "Physical stock: all three depots counted today": "फ़िज़िकल स्टॉक: आज तीनों डिपो गिने गए",
+  "Physical stock: not counted today yet": "फ़िज़िकल स्टॉक: आज अभी गिना नहीं गया",
+  "e.g. 3 trolleys of PPC unloaded (1 at TP, 2 at Harrawala), not yet received in SAP": "जैसे PPC की 3 ट्रॉली उतरी (1 TP पर, 2 हर्रावाला पर), SAP में अभी नहीं आई",
+  "Every morning by 11:00: the sale register, the SAP stock screenshot and the physical stock of each depot. Then the stock check shows whether it all adds up.": "हर सुबह 11:00 बजे तक: सेल रजिस्टर, SAP स्टॉक का स्क्रीनशॉट और हर डिपो का फ़िज़िकल स्टॉक। फिर स्टॉक जाँच दिखाती है कि सब मेल खाता है या नहीं।",
+  "Every morning, the bags physically present in each depot. Pick the depot and fill in each product. The stock check below compares it with SAP and the dealer balances.": "हर सुबह, हर डिपो में असल में मौजूद बैग। डिपो चुनें और हर प्रोडक्ट भरें। नीचे स्टॉक जाँच इसे SAP और डीलर बैलेंस से मिलाती है।",
+  "Once today's three inputs are in: physical − SAP should equal the dealer balances, for Transport Nagar, Harrawala, the two together and Doiwala. Red is stock not explained; amber is a cross-lift (billed at one godown, loaded at the other).": "आज की तीनों एंट्री होने के बाद: ट्रांसपोर्ट नगर, हर्रावाला, दोनों मिलाकर और डोईवाला के लिए फ़िज़िकल − SAP डीलर बैलेंस के बराबर होना चाहिए। लाल = स्टॉक जिसका हिसाब नहीं मिला; पीला = क्रॉस-लिफ़्ट (बिल एक गोदाम से, लोडिंग दूसरे से)।",
+  "No reason given yet.": "अभी कोई कारण नहीं लिखा गया।",
+  "Physical stock: all three depots counted": "फ़िज़िकल स्टॉक: तीनों डिपो गिने गए"
   });
 
   window.DHSHindi = { set, add, tr: s => tr(s), get on() { return on; } };
