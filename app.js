@@ -19,7 +19,14 @@ const STARTER_DEALERS = ["Dhaam Home Solutions", "CL Traders", "Shree Sai Associ
 const PRODUCTS = ["PPC","PPC Black","OPC 43","OPC 53","Super Strong (SS)","Weather Protect (WSP)"];
 // Dispatch depots. Optional when the order is taken; needed to mark it dispatched (the database rules hold the same list).
 const DEPOTS = ["Transport Nagar", "Harrawala", "Doiwala"];
-const depotSelect = (id, val) => `<select id="${id}"><option value="">Select depot</option>${DEPOTS.map(d => `<option${d === val ? " selected" : ""}>${d}</option>`).join("")}</select>`;
+// Factory direct (2 Dec 2026): the dispatch team can send an order straight from the JK factory instead of a depot. Picked
+// like a depot ("JK Factory"). It leaves the depot queue for its own list under Queue, takes nothing from depot stock, and
+// is marked dispatched once the material has reached the site. Its time counts in the average time taken, but not in the
+// dispatch time estimate or the "waiting too long" alert (the factory sets that pace, not the yard).
+const FACTORY = "JK Factory";
+const DISP_FROM = DEPOTS.concat(FACTORY);
+const isFac = o => !!o && o.depot === FACTORY;
+const depotSelect = (id, val) => `<select id="${id}"><option value="">Select depot</option>${DISP_FROM.map(d => `<option${d === val ? " selected" : ""}${d === FACTORY ? ' value="' + FACTORY + '"' : ""}>${d === FACTORY ? "JK Factory (direct)" : d}</option>`).join("")}</select>`;
 
 let fbApp, auth, fdb;   // Firebase connection, set up further down
 const $ = id => document.getElementById(id);
@@ -75,7 +82,7 @@ const HI = {
   // column names
   "Token": "टोकन", "Order of the day": "दिन का ऑर्डर", "On hold": "होल्ड पर", "on hold": "होल्ड पर", "out of queue": "लाइन से बाहर", "Put on hold": "होल्ड पर रखें", "Reason (optional)": "कारण (वैकल्पिक)",
   "Cancel this order?": "यह ऑर्डर रद्द करें?", "Scheduled": "आगे के ऑर्डर", "coming days": "आने वाले दिन", "Deliver on": "डिलीवरी की तारीख़", "Change date": "तारीख़ बदलें", "Expected": "अनुमान", "these dates": "इन तारीख़ों में", "Vehicle number needed": "गाड़ी नंबर ज़रूरी है", "Dispatch depot needed": "डिस्पैच डिपो ज़रूरी है", "Driver's phone": "ड्राइवर का फ़ोन", "Depot-wise": "डिपो-वार", "Depot": "डिपो", "Phone number needed": "फ़ोन नंबर ज़रूरी है", "Details needed before dispatch": "डिस्पैच से पहले जानकारी ज़रूरी है", "Vehicle number and depot needed": "गाड़ी नंबर और डिपो ज़रूरी है", "Dispatch depot": "डिस्पैच डिपो",  "In line": "लाइन में", "for dispatch": "डिस्पैच के लिए", "Order time": "ऑर्डर का समय", "Party": "पार्टी", "Location": "जगह", "Products": "प्रोडक्ट", "Total bags": "कुल बैग",
-  "Vehicle": "गाड़ी", "Time taken": "लगा समय", "Entered by": "दर्ज किया", "Device": "डिवाइस", "Pending": "बाकी", "Dispatched": "डिस्पैच हुए",
+  "Vehicle": "गाड़ी", "Time taken": "लगा समय", "Entered by": "दर्ज किया", "Device": "डिवाइस", "Pending": "बाकी", "Factory": "फ़ैक्ट्री", "Send from factory": "फ़ैक्ट्री से भेजें", "Back to depot queue": "डिपो कतार में वापस", "Direct from factory": "सीधे फ़ैक्ट्री से", "Reached at": "पहुँचा", "Not in the depot line and not taken from depot stock. Mark dispatched when the material reaches the site.": "डिपो की कतार में नहीं, डिपो स्टॉक से नहीं कटता। माल साइट पर पहुँचने पर डिस्पैच दर्ज करें।", "Dispatched": "डिस्पैच हुए",
   "Cancelled": "रद्द", "Bags": "बैग", "ordered": "ऑर्डर हुए", "dispatched": "डिस्पैच हुए", "Pending bags": "बाकी बैग", "Avg time": "औसत समय", "Last order": "आखिरी ऑर्डर", "Date": "तारीख",
   "Link status": "लिंक की स्थिति", "Link valid until": "लिंक कब तक चलेगा", "Link added": "लिंक जोड़ा", "Email (login ID)": "ईमेल (लॉगिन ID)",
   // small labels on cards
@@ -149,7 +156,7 @@ function known(){
   const ids = new Set(complete.map(o => o.id));
   const extra = S.pending.filter(o => !ids.has(o.id)).map(o => ({ ...norm(o), token:null }));
   const all = complete.concat(extra).sort(byTime);
-  let q = 0; for (const o of all) o.queue = o.status === "Pending" ? ++q : null;
+  let q = 0; for (const o of all) o.queue = o.status === "Pending" && !isFac(o) ? ++q : null;   // factory orders aren't in the depot line
   return all;
 }
 
@@ -172,7 +179,7 @@ function daySummary(day, list){
     // (Self orders are left out: they go when the customer's own vehicle arrives, which says nothing about the yard's pace)
     // 15 Nov fix: the database can't store a list inside a list, so each order is a small record {q, d, c}. Before this,
     // every day's totals were refused (silently), so past days were missing from Summary and the estimate learned nothing.
-    flow: list.filter(o => !isSelf(o.vehicle)).map(o => ({ q: o.qAt ?? qAt(o), d: o.executedAt ?? null, c: o.status === "Cancelled" ? (o.cancelledAt || -1) : null })), updatedAt: Date.now() };
+    flow: list.filter(o => !isSelf(o.vehicle) && !isFac(o)).map(o => ({ q: o.qAt ?? qAt(o), d: o.executedAt ?? null, c: o.status === "Cancelled" ? (o.cancelledAt || -1) : null })), updatedAt: Date.now() };
 }
 function addAgg(t, a){ for (const k of ["n","Pending","Hold","Dispatched","Cancelled","bags","pbags","hbags","cbags","tsum","tn"]) t[k] += a[k] || 0; if (a.last != null && (t.last == null || a.last > t.last)) t.last = a.last; return t; }
 const emptyAgg = () => ({ n:0, Pending:0, Hold:0, Dispatched:0, Cancelled:0, bags:0, pbags:0, hbags:0, cbags:0, tsum:0, tn:0, last:null });
@@ -441,6 +448,7 @@ function pendingByDepot(){
   const out = { TPN: {}, HAR: {}, DOI: {}, "": {} };
   for (const o of S.all || []) {
     if (o.status !== "Pending" && o.status !== "On hold") continue;
+    if (isFac(o)) continue;   // straight from the factory: no depot stock needed
     const g = STOCK_GODOWN[o.depot] || "";
     for (const it of itemsOf(o)) { const k = STOCK_PRODUCT[it.product], n = Math.round(Number(it.bags) || 0); if (k && n > 0) out[g][k] = (out[g][k] || 0) + n; }
   }
@@ -448,7 +456,7 @@ function pendingByDepot(){
 }
 function briefAlerts(){
   const A = [], cfg = S.brief.cfg, snap = S.brief.snap, now = Date.now(), today = istDay(now);
-  const late = (S.all || []).filter(o => o.status === "Pending" && workMs(o.qAt, now) > cfg.pendingHours * 3600e3);
+  const late = (S.all || []).filter(o => o.status === "Pending" && !isFac(o) && workMs(o.qAt, now) > cfg.pendingHours * 3600e3);
   if (late.length) A.push({ title: `${late.length} order${late.length > 1 ? "s" : ""} waiting more than ${cfg.pendingHours} working hours`, act: "queue",
     lines: late.slice(0, 8).map(o => `${o.token ? ofDay(o) : fmtDay(o.day)} · ${o.dealer || "–"} · ${o.party || ""} · ${o.bags} bags · waiting ${hm(workMs(o.qAt, now))}`)
       .concat(late.length > 8 ? [`and ${late.length - 8} more`] : []) });
@@ -794,7 +802,7 @@ function renderToday(all){
   $("todayList").innerHTML = today.length ? today.slice().reverse().map(o => `
     <div class="row" data-edit="${esc(o.id)}" style="cursor:pointer">${tok(o)}
       <div class="main"><b>${esc(o.party)}</b><div class="meta"><span>${fmtTime(o.orderAt)}</span>${o.dealer?`<span>${esc(o.dealer)}</span>`:""}<span>${o.bags} ${T("bags")}</span>${o.createdBy ? `<span>${esc(nameOf(o.createdBy))}</span>` : ""}${o.queue ? `<span class="inl">${ordHTML(o.queue)} ${T("in line")}</span>` : ""}${etaSpan(o)}${o.status === "Cancelled" && o.cancelledBy ? `<span>cancelled by ${esc(nameOf(o.cancelledBy))}</span>` : ""}</div></div>
-      ${pill(o.status)}</div>`).join("")
+      ${o.status === "Pending" && isFac(o) ? `<span class="pill Factory">${T("Factory")}</span>` : pill(o.status)}</div>`).join("")
     : `<div class="empty"><b>No orders yet today</b>Orders you add appear here, numbered by order time.</div>`;
 }
 
@@ -811,18 +819,38 @@ function qCard(o){
       : `<div class="acts">
           <button class="btn go sm" data-act="deliver" data-id="${esc(o.id)}" ${S.canMark ? "" : `disabled title="${S.isViewer ? "View-only access" : "Only a Supervisor or the Admin marks orders dispatched"}"`}>Mark dispatched</button>
           ${S.canHold ? `<button class="btn sm" data-act="hold" data-id="${esc(o.id)}">Put on hold</button>` : ""}
+          ${S.canHold ? `<button class="btn sm" data-act="to-factory" data-id="${esc(o.id)}">${T("Send from factory")}</button>` : ""}
           ${cxlBtn(o)}
           ${S.canWrite ? `<button class="btn sm" data-edit="${esc(o.id)}">Edit</button>` : ""}</div>`}
     </div></div>`;
 }
+function facCard(o){
+  const confirming = S.confirmId === o.id;
+  return `<div class="qcard fac">
+    <div class="qpos"><b>${FACT_ICON}</b><span>${T("Factory")}</span></div>
+    <div class="qbody">
+      <div class="top">${tok(o)}<b>${esc(o.party)}</b>${o.dealer?`<span class="pill" style="background:var(--surface-2);color:var(--muted)">${esc(o.dealer)}</span>`:""}</div>
+      <div class="facts"><span><em>${o.bags}</em> ${T("bags")}</span><span>${esc(fmtItems(o))}</span>${o.location?`<span>${esc(o.location)}</span>`:""}${o.phone?`<span>${esc(o.phone)}</span>`:""}${plate(o.vehicle)}${o.driver || o.driverPhone ? `<span>${esc([o.driver, o.driverPhone].filter(Boolean).join(" · "))}</span>` : ""}</div>
+      <div class="facts"><span>${T("Ordered")} ${esc(fmtDT(o.orderAt))}</span>${enteredBy(o)}<span class="wait">${T("Waiting")} ${waitTxt(Date.now() - (o.qAt ?? o.orderAt))}</span></div>
+      ${confirming ? `<div class="confirm"><label for="c-time" style="color:var(--done)">${T("Reached at")}</label><input type="datetime-local" id="c-time" value="${toLocalInput(Date.now())}"><button class="btn go sm" data-act="deliver-ok" data-id="${esc(o.id)}">Confirm dispatched</button><button class="btn sm" data-act="deliver-cancel">Back</button></div>`
+      : `<div class="acts">
+          <button class="btn go sm" data-act="deliver" data-id="${esc(o.id)}" ${S.canMark ? "" : `disabled title="${S.isViewer ? "View-only access" : "Only a Supervisor or the Admin marks orders dispatched"}"`}>Mark dispatched</button>
+          ${S.canHold ? `<button class="btn sm" data-act="to-depot" data-id="${esc(o.id)}">${T("Back to depot queue")}</button>` : ""}
+          ${S.canHold ? `<button class="btn sm" data-act="hold" data-id="${esc(o.id)}">Put on hold</button>` : ""}
+          ${cxlBtn(o)}
+          ${S.canWrite ? `<button class="btn sm" data-edit="${esc(o.id)}">Edit</button>` : ""}</div>`}
+    </div></div>`;
+}
+const FACT_ICON = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 21V10l5 3V10l5 3V10l5 3V4h3v17z"/><path d="M7 17h2M12 17h2M17 17h1"/></svg>';
 function renderQueue(all){
-  const pend = all.filter(o => o.status === "Pending");
+  const pend = all.filter(o => o.status === "Pending" && !isFac(o)), fac = all.filter(o => o.status === "Pending" && isFac(o));
   const ld = S.lastDisp && all.find(o => o.id === S.lastDisp && o.status === "Dispatched");
   $("dispNote").hidden = !ld;
   if (ld) $("dispNote").innerHTML = `<span>Dispatched: <b>${esc(ld.party)}</b>${ld.token ? ` (${esc(ofDay(ld))})` : ""}${ld.vehicle ? " · " + esc(ld.vehicle) : ""}</span>${waBtn(ld, "Send update on WhatsApp")}<button class="btn sm" type="button" data-act="dispnote-x" aria-label="Hide this note">Hide</button>`;
   $("queueNote").textContent = S.canWrite ? "" : "You have view-only access.";
-  $("queueList").innerHTML = pend.length ? pend.map(qCard).join("")
-    : `<div class="empty"><b>Queue is clear</b>No pending orders. New orders join the end of the line by order time.</div>`;
+  $("queueList").innerHTML = (pend.length ? pend.map(qCard).join("")
+    : `<div class="empty"><b>Queue is clear</b>No pending orders. New orders join the end of the line by order time.</div>`)
+    + (fac.length ? `<div class="fachead"><h3>${T("Direct from factory")} <span class="n">${fac.length}</span></h3><p class="sub">${T("Not in the depot line and not taken from depot stock. Mark dispatched when the material reaches the site.")}</p></div>` + fac.map(facCard).join("") : "");
 }
 
 /* ---------- On hold: out of the queue; can't be dispatched until released ---------- */
@@ -918,7 +946,7 @@ function openCancel(id){
 
 /* ---------- Mark dispatched without a vehicle number: ask for it (the database also refuses a dispatch without one) ---------- */
 const hasVehicle = o => normV(o && o.vehicle).length > 0;
-const hasDepot = o => DEPOTS.includes(o && o.depot);
+const hasDepot = o => DISP_FROM.includes(o && o.depot);
 const hasPhone = o => String((o && o.phone) || "").replace(/\D/g, "").length >= 10;
 // The time box shows minutes only: a dispatch in the same minute as the order counts from the order time (or now).
 const dispTime = (t, o) => t < o.orderAt && o.orderAt - t < 60000 ? Math.max(o.orderAt, Math.min(Date.now(), t + 59999)) : t;
@@ -1081,6 +1109,7 @@ function renderSummary(){
   $("dealerBody").innerHTML = h;
   let ph = sumRow("<b>All orders</b>", total, "tot", false);
   for (const d of DEPOTS){ const a = depots.get(d) || emptyAgg(); ph += sumRow(esc(d), a, a.n ? "" : "dim", false, `data-xl-depot="${esc(d)}"`); }
+  { const a = depots.get(FACTORY); if (a && a.n) ph += sumRow(esc(FACTORY) + ' <span class="hint">direct</span>', a, "", false, `data-xl-depot="${esc(FACTORY)}"`); }
   const noDep = depots.get(""); if (noDep && noDep.n) ph += sumRow(`<span class="hint">No depot yet</span>`, noDep, "", false, `data-xl-depot="-"`);
   $("depotBody").innerHTML = ph;
   let dh = sumRow("<b>Month total</b>", total, "tot", false);
@@ -1436,7 +1465,7 @@ function validate(d, keepDealer){
   const m = comboNames().find(n => n.toLowerCase() === d.dealer.toLowerCase());
   if (m) d.dealer = m; else if (!keepDealer || d.dealer !== keepDealer) return "Pick a dealer from the list. The Admin or a Supervisor adds new dealers under Settings → Dealers.";
   if (isNaN(d.orderAt)) return "Enter the order date and time.";
-  if (d.depot && !DEPOTS.includes(d.depot)) return "Pick a depot from the list.";
+  if (d.depot && !DISP_FROM.includes(d.depot)) return "Pick a depot from the list.";
   if (!d.party) return "Enter the party / customer name.";
   const first = d.items[0] || {};
   if (!first.product || !(first.bags > 0)) return "Select the first product and enter its bags (a whole number above 0).";
@@ -1701,6 +1730,15 @@ document.addEventListener("click", async e => {
   if (["hold", "release", "resched", "send-today"].includes(act) && !S.canHold) return toast("Only a Supervisor or the Admin can do this.");
   if (["deliver", "undeliver"].includes(act) && !S.canMark) return toast("Only a Supervisor or the Admin marks orders dispatched.");
   if (act === "resched") return openResched(id);
+  if ((act === "to-factory" || act === "to-depot") && !S.canHold) return toast("Only a Supervisor or the Admin can do this.");
+  if (act === "to-factory" || act === "to-depot") {
+    if (!o || o.status === "Dispatched" || o.status === "Cancelled") return toast("This order is " + (o ? o.status.toLowerCase() : "gone") + ".");
+    if (S.confirmId === id) S.confirmId = null;
+    const fac = act === "to-factory";
+    commit(updateDoc(fsDoc(fdb, "orders", id), { depot: fac ? FACTORY : "", ...stamp() }), [o.day],
+      fac ? "Moved to Direct from factory, below the queue." : "Back in the depot queue at its place by order time. Pick the depot at dispatch.", id);
+    if (!$("sheet").hidden) closeSheet(); return;
+  }
   if (act === "send-today") { setDay(o, S.today); if (!$("sheet").hidden) closeSheet(); return; }
   if (act === "deliver-tomorrow") { $("f-deliver").value = dayKey(Date.parse(S.today + "T12:00:00") + 864e5); return; }
   if (act === "deliver-today") { $("f-deliver").value = S.today; return; }
@@ -1808,7 +1846,7 @@ document.addEventListener("submit", async e => {
       upd.driverPhone = $("dp-driverPhone").value.trim() || (x.driverPhone || "");
     }
     if ($("dp-depot")) {
-      if (!DEPOTS.includes($("dp-depot").value)) { $("dp-depot").classList.add("bad"); $("dp-depot").focus(); return toast("Select the dispatch depot. The order can't be dispatched without it."); }
+      if (!DISP_FROM.includes($("dp-depot").value)) { $("dp-depot").classList.add("bad"); $("dp-depot").focus(); return toast("Select the dispatch depot. The order can't be dispatched without it."); }
       upd.depot = $("dp-depot").value;
     }
     const t = dispTime(fromLocalInput($("dp-time").value), o);

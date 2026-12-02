@@ -77,7 +77,7 @@ service cloud.firestore {
         // an order on hold can't be dispatched
         && !(d.get('hold', false) == true && d.get('dispatchedAt', null) != null)
         // dispatch depot: empty, or one of the depots
-        && d.get('depot', '') in ['', 'Transport Nagar', 'Harrawala', 'Doiwala'];
+        && d.get('depot', '') in ['', 'Transport Nagar', 'Harrawala', 'Doiwala', 'JK Factory'];
     }
     // Order time must be "now" for everyone except the Admin (30 minutes' leeway for a slow connection or phone clock).
     function nowish(t) { return t is number && t > request.time.toMillis() - 1800000 && t < request.time.toMillis() + 300000; }
@@ -108,7 +108,7 @@ service cloud.firestore {
     function dispatchReady(n) {
       return n.get('phone', '') is string && n.get('phone', '').matches('^[^0-9]*([0-9][^0-9]*){10,}$')
         && n.get('vehicle', '') is string && n.get('vehicle', '').matches('.*[A-Za-z0-9].*')
-        && n.get('depot', '') in ['Transport Nagar', 'Harrawala', 'Doiwala']
+        && n.get('depot', '') in ['Transport Nagar', 'Harrawala', 'Doiwala', 'JK Factory']
         && (n.get('schedAt', null) == null || n.schedAt <= request.time.toMillis());
     }
     // Whoever cancels an order is recorded, with the time; nobody can write someone else's name there.
@@ -131,6 +131,8 @@ service cloud.firestore {
           && deskMay(r, 'dispMark'))
         || (!wasOut && ch.hasOnly(['hold', 'holdAt', 'holdBy', 'holdNote', 'updatedBy', 'updatedAt']) && n.get('hold', false) is bool
           && deskMay(r, 'dispHold'))
+        // send an order straight from the JK factory, or back to the depot queue (2 Dec 2026)
+        || (!wasOut && ch.hasOnly(['depot', 'updatedBy', 'updatedAt']) && n.get('depot', '') in ['', 'JK Factory'] && deskMay(r, 'dispHold'))
         || (!wasOut && ch.hasOnly(['mark', 'open', 'hold', 'cancelNote', 'cancelledBy', 'cancelledAt', 'updatedBy', 'updatedAt'])
           && n.get('mark', '') == 'Cancelled'
           && (deskMay(r, 'dispCancelAny') || (o.get('createdBy', '') == myEmail() && o.orderAt >= todayStart())))

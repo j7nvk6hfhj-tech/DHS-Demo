@@ -195,7 +195,7 @@ kbd,.ui{font:600 14px var(--f-body);background:var(--surface-2);border:1px solid
     <p class="note">The order of the day changes only if someone adds an order with an earlier time on the same day, or deletes an order. To keep numbers steady, cancel an order instead of deleting it.</p>
   </section>
 
-  <section class="card" id="queue" data-s data-k="queue dispatch dispatched mark confirm undo waiting truck left track कतार डिस्पैच भेजा">
+  <section class="card" id="queue" data-s data-k="queue dispatch dispatched mark confirm undo waiting truck left track factory direct jk factory फ़ैक्ट्री कतार डिस्पैच भेजा">
     <h2>Dispatching an order <span class="who">Admin · Supervisor · Dispatch</span></h2>
     <ol>
       <li>Open <b>Orders → Queue</b>. The oldest pending order is at the top. The red <b>Waiting</b> time shows how long it has waited.</li>
@@ -205,6 +205,7 @@ kbd,.ui{font:600 14px var(--f-body);background:var(--surface-2);border:1px solid
     </ol>
     <p>After dispatching, a green note offers <span class="ui">Send update on WhatsApp</span>: it tells the customer the dispatch time, the vehicle number and the driver's name and phone number (from the order, or from the truck's details under Settings → Vehicles). Tap <span class="ui">Hide</span> to close the note.</p>
     <p><b>Customer's own vehicle?</b> Pick <b>Self</b> at the bottom of the vehicle list. The WhatsApp update then says "Vehicle: Self (your own vehicle)", without driver details, and the order isn't counted in the average time taken.</p>
+    <p><b>Going straight from the JK factory?</b> Tap <span class="ui">Send from factory</span> on the card (or pick <b>JK Factory (direct)</b> as the dispatch depot). The order leaves the depot line and waits under <b>Direct from factory</b>, below the queue. Nothing is taken from depot stock, and it isn't counted in the stock needed for pending orders. Once the material has <b>reached the site</b>, tap <span class="ui">Mark dispatched</span> and give the vehicle number. Its time, order to reached, counts in the average time taken; it's left out of the dispatch time estimate and the "waiting too long" alert. Wrong one? Tap <span class="ui">Back to depot queue</span>: it goes back to its place by order time.</p>
     <p><b>Customer called it off?</b> Tap <span class="ui">Cancel order</span> on the card, add a reason if you like, and tap <span class="ui">Cancel order</span> again. It leaves the queue and stays in the records as Cancelled. The Admin, Supervisors and Dispatch can cancel any order that isn't dispatched. The dashboard records <b>who cancelled it and when</b>: the Admin sees it in All orders, Today's list, the order window, Excel and the emails.</p>
     <p><b>Marked the wrong one?</b> Open that order (tap it in All orders or Today's list) and tap <span class="ui">Undo dispatch</span>. It goes back to its place in the queue.</p>
     <p>Each card shows <b>Entered by</b>: who took the order. If there's any confusion about an order, ask that person first.</p>
