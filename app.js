@@ -807,12 +807,15 @@ function renderToday(all){
 }
 
 /* ---------- Queue ---------- */
+// Edit sits next to the dealer's name on every card (2 Dec 2026)
+const PEN = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>';
+const editTop = o => S.canWrite ? `<button class="btn sm edtop" type="button" data-edit="${esc(o.id)}" aria-label="Edit order: ${esc(o.party)}">${PEN}<span>${T("Edit")}</span></button>` : "";
 function qCard(o){
   const confirming = S.confirmId === o.id;
   return `<div class="qcard">
     <div class="qpos"><b>${o.queue}</b><span>${T("in line")}</span></div>
     <div class="qbody">
-      <div class="top">${tok(o)}<b>${esc(o.party)}</b>${o.dealer?`<span class="pill" style="background:var(--surface-2);color:var(--muted)">${esc(o.dealer)}</span>`:""}</div>
+      <div class="top">${tok(o)}<b>${esc(o.party)}</b>${o.dealer?`<span class="pill" style="background:var(--surface-2);color:var(--muted)">${esc(o.dealer)}</span>`:""}${editTop(o)}</div>
       <div class="facts"><span><em>${o.bags}</em> ${T("bags")}</span><span>${esc(fmtItems(o))}</span>${o.location?`<span>${esc(o.location)}</span>`:""}${o.phone?`<span>${esc(o.phone)}</span>`:""}${plate(o.vehicle)}${o.driver || o.driverPhone ? `<span>${esc([o.driver, o.driverPhone].filter(Boolean).join(" · "))}</span>` : ""}${o.depot?`<span class="depot">${T("Depot")} <b>${esc(o.depot)}</b></span>`:""}</div>
       <div class="facts"><span>${T("Ordered")} ${esc(fmtDT(o.orderAt))}</span>${enteredBy(o)}<span class="wait">${T("Waiting")} ${waitTxt(Date.now() - (o.qAt ?? o.orderAt))}</span>${etaSpan(o)}</div>
       ${confirming ? `<div class="confirm"><label for="c-time" style="color:var(--done)">${T("Dispatched at")}</label><input type="datetime-local" id="c-time" value="${toLocalInput(Date.now())}"><button class="btn go sm" data-act="deliver-ok" data-id="${esc(o.id)}">Confirm dispatched</button><button class="btn sm" data-act="deliver-cancel">Back</button></div>`
@@ -820,8 +823,7 @@ function qCard(o){
           <button class="btn go sm" data-act="deliver" data-id="${esc(o.id)}" ${S.canMark ? "" : `disabled title="${S.isViewer ? "View-only access" : "Only a Supervisor or the Admin marks orders dispatched"}"`}>Mark dispatched</button>
           ${S.canHold ? `<button class="btn sm" data-act="hold" data-id="${esc(o.id)}">Put on hold</button>` : ""}
           ${S.canHold ? `<button class="btn sm" data-act="to-factory" data-id="${esc(o.id)}">${T("Send from factory")}</button>` : ""}
-          ${cxlBtn(o)}
-          ${S.canWrite ? `<button class="btn sm" data-edit="${esc(o.id)}">Edit</button>` : ""}</div>`}
+          ${cxlBtn(o)}</div>`}
     </div></div>`;
 }
 function facCard(o){
@@ -829,7 +831,7 @@ function facCard(o){
   return `<div class="qcard fac">
     <div class="qpos"><b>${FACT_ICON}</b><span>${T("Factory")}</span></div>
     <div class="qbody">
-      <div class="top">${tok(o)}<b>${esc(o.party)}</b>${o.dealer?`<span class="pill" style="background:var(--surface-2);color:var(--muted)">${esc(o.dealer)}</span>`:""}</div>
+      <div class="top">${tok(o)}<b>${esc(o.party)}</b>${o.dealer?`<span class="pill" style="background:var(--surface-2);color:var(--muted)">${esc(o.dealer)}</span>`:""}${editTop(o)}</div>
       <div class="facts"><span><em>${o.bags}</em> ${T("bags")}</span><span>${esc(fmtItems(o))}</span>${o.location?`<span>${esc(o.location)}</span>`:""}${o.phone?`<span>${esc(o.phone)}</span>`:""}${plate(o.vehicle)}${o.driver || o.driverPhone ? `<span>${esc([o.driver, o.driverPhone].filter(Boolean).join(" · "))}</span>` : ""}</div>
       <div class="facts"><span>${T("Ordered")} ${esc(fmtDT(o.orderAt))}</span>${enteredBy(o)}<span class="wait">${T("Waiting")} ${waitTxt(Date.now() - (o.qAt ?? o.orderAt))}</span></div>
       ${confirming ? `<div class="confirm"><label for="c-time" style="color:var(--done)">${T("Reached at")}</label><input type="datetime-local" id="c-time" value="${toLocalInput(Date.now())}"><button class="btn go sm" data-act="deliver-ok" data-id="${esc(o.id)}">Confirm dispatched</button><button class="btn sm" data-act="deliver-cancel">Back</button></div>`
@@ -837,8 +839,7 @@ function facCard(o){
           <button class="btn go sm" data-act="deliver" data-id="${esc(o.id)}" ${S.canMark ? "" : `disabled title="${S.isViewer ? "View-only access" : "Only a Supervisor or the Admin marks orders dispatched"}"`}>Mark dispatched</button>
           ${S.canHold ? `<button class="btn sm" data-act="to-depot" data-id="${esc(o.id)}">${T("Back to depot queue")}</button>` : ""}
           ${S.canHold ? `<button class="btn sm" data-act="hold" data-id="${esc(o.id)}">Put on hold</button>` : ""}
-          ${cxlBtn(o)}
-          ${S.canWrite ? `<button class="btn sm" data-edit="${esc(o.id)}">Edit</button>` : ""}</div>`}
+          ${cxlBtn(o)}</div>`}
     </div></div>`;
 }
 const FACT_ICON = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 21V10l5 3V10l5 3V10l5 3V4h3v17z"/><path d="M7 17h2M12 17h2M17 17h1"/></svg>';
@@ -860,13 +861,12 @@ function hCard(o){
   return `<div class="qcard held">
     <div class="qpos">${PAUSE}<span>${T("on hold")}</span></div>
     <div class="qbody">
-      <div class="top">${tok(o)}<b>${esc(o.party)}</b>${o.dealer?`<span class="pill" style="background:var(--surface-2);color:var(--muted)">${esc(o.dealer)}</span>`:""}</div>
+      <div class="top">${tok(o)}<b>${esc(o.party)}</b>${o.dealer?`<span class="pill" style="background:var(--surface-2);color:var(--muted)">${esc(o.dealer)}</span>`:""}${editTop(o)}</div>
       <div class="facts"><span><em>${o.bags}</em> ${T("bags")}</span><span>${esc(fmtItems(o))}</span>${o.location?`<span>${esc(o.location)}</span>`:""}${o.phone?`<span>${esc(o.phone)}</span>`:""}${plate(o.vehicle)}${o.driver || o.driverPhone ? `<span>${esc([o.driver, o.driverPhone].filter(Boolean).join(" · "))}</span>` : ""}${o.depot?`<span class="depot">${T("Depot")} <b>${esc(o.depot)}</b></span>`:""}</div>
       <div class="facts"><span>${T("Ordered")} ${esc(fmtDT(o.orderAt))}</span>${enteredBy(o)}</div>
       <div class="facts"><span class="holdinfo">${holdLine(o)}</span></div>
       <div class="acts">${S.canHold ? `<button class="btn go sm" data-act="release" data-id="${esc(o.id)}">Release to queue</button>` : ""}
-        ${cxlBtn(o)}
-        ${S.canWrite ? `<button class="btn sm" data-edit="${esc(o.id)}">Edit</button>` : ""}</div>
+        ${cxlBtn(o)}</div>
     </div></div>`;
 }
 function renderHold(all){
@@ -881,12 +881,11 @@ function sCard(o){
   return `<div class="qcard sched">
     <div class="qpos"><b>${esc(fmtDay(o.day).split(" ")[0])}</b><span>${esc(fmtDay(o.day).split(" ")[1] || "")}</span></div>
     <div class="qbody">
-      <div class="top">${tok(o)}<b>${esc(o.party)}</b>${o.dealer?`<span class="pill" style="background:var(--surface-2);color:var(--muted)">${esc(o.dealer)}</span>`:""}</div>
+      <div class="top">${tok(o)}<b>${esc(o.party)}</b>${o.dealer?`<span class="pill" style="background:var(--surface-2);color:var(--muted)">${esc(o.dealer)}</span>`:""}${editTop(o)}</div>
       <div class="facts"><span><em>${o.bags}</em> ${T("bags")}</span><span>${esc(fmtItems(o))}</span>${o.location?`<span>${esc(o.location)}</span>`:""}${o.phone?`<span>${esc(o.phone)}</span>`:""}${plate(o.vehicle)}${o.driver || o.driverPhone ? `<span>${esc([o.driver, o.driverPhone].filter(Boolean).join(" · "))}</span>` : ""}${o.depot?`<span class="depot">${T("Depot")} <b>${esc(o.depot)}</b></span>`:""}</div>
       <div class="facts"><span>Booked ${esc(fmtDT(o.orderAt))}</span>${enteredBy(o)}<span class="schinfo">Goes into the queue on ${esc(longDay(o.day))}</span></div>
       <div class="acts">${S.canHold ? `<button class="btn sm" data-act="resched" data-id="${esc(o.id)}">Change date</button><button class="btn go sm" data-act="send-today" data-id="${esc(o.id)}">Send today</button>` : ""}
-        ${cxlBtn(o)}
-        ${S.canWrite ? `<button class="btn sm" data-edit="${esc(o.id)}">Edit</button>` : ""}</div>
+        ${cxlBtn(o)}</div>
     </div></div>`;
 }
 function renderSched(all){
