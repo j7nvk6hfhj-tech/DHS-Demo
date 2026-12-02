@@ -592,12 +592,12 @@ table.sheet.mini .sh { display: none; }
     <div class="head"><div><h2>Reports</h2>
       <p class="sub">Downloads, adjustments and changes in the sale register.</p></div></div>
     <div class="panel">
-      <div class="phead"><div><h3>Download</h3><p class="hint">Excel files of a day sheet, or of a whole month by dealer.</p></div></div>
+      <div class="phead"><div><h3>Download</h3><p class="hint">Excel files: the godown opening stock of a day (SAP, physical and the difference, in your usual layout), a day sheet, or a whole month by dealer.</p></div></div>
       <div class="row">
         <div class="field"><label class="lbl" for="r-day">Day sheet of</label><input type="date" id="r-day"></div>
         <div class="field"><label class="lbl" for="r-month">Month by dealer</label><input type="month" id="r-month"></div>
       </div>
-      <div class="actions"><button class="btn ghost" id="r-dayBtn" type="button">Download the day sheet</button><button class="btn ghost" id="r-monthBtn" type="button">Download the month</button></div>
+      <div class="actions"><button class="btn" id="r-openBtn" type="button">Download the godown opening stock</button><button class="btn ghost" id="r-dayBtn" type="button">Download the day sheet</button><button class="btn ghost" id="r-monthBtn" type="button">Download the month</button></div>
       <p class="hint" id="r-msg"></p>
     </div>
     <div class="panel" id="adjPanel">
@@ -1605,6 +1605,110 @@ async function onAdjust(e){
   catch (err) { msg.textContent = "Couldn't save. Check your connection and try again."; }
 }
 // Excel downloads
+
+/* ---------- the Godown Opening Stock sheet (2 Dec 2026): the office's own layout, with colours ----------
+   A small Excel writer of our own (the free Excel library can't colour cells): one sheet, inline text, no compression. */
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function zipStore(files){   // [{name, data: Uint8Array}] -> Uint8Array (a plain zip, no compression)
+  const enc = new TextEncoder(), parts = [], dir = []; let off = 0;
+  const u16 = n => [n & 255, (n >>> 8) & 255], u32 = n => [n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255];
+  for (const f of files) {
+    const nm = enc.encode(f.name), c = crc32(f.data), n = f.data.length;
+    const head = [0x50, 0x4b, 3, 4, ...u16(20), ...u16(0), ...u16(0), ...u16(0), ...u16(0x21), ...u32(c), ...u32(n), ...u32(n), ...u16(nm.length), ...u16(0)];
+    parts.push(Uint8Array.from(head), nm, f.data);
+    dir.push(Uint8Array.from([0x50, 0x4b, 1, 2, ...u16(20), ...u16(20), ...u16(0), ...u16(0), ...u16(0), ...u16(0x21), ...u32(c), ...u32(n), ...u32(n), ...u16(nm.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(off)]), nm);
+    off += head.length + nm.length + n;
+  }
+  const dsize = dir.reduce((a, x) => a + x.length, 0);
+  const end = Uint8Array.from([0x50, 0x4b, 5, 6, ...u16(0), ...u16(0), ...u16(files.length), ...u16(files.length), ...u32(dsize), ...u32(off), ...u16(0)]);
+  const all = [...parts, ...dir, end], out = new Uint8Array(all.reduce((a, x) => a + x.length, 0)); let p = 0;
+  for (const x of all) { out.set(x, p); p += x.length; }
+  return out;
+}
+// styles: 0 plain · 1 title · 2 depot heading · 3 row label · 4 MT · 5 bags · 6 label (pink) · 7 MT (pink) · 8 bags (pink) · 9 label (blue) · 10 MT (blue) · 11 bags (blue) · 12 date
+const XSTYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<numFmts count="2"><numFmt numFmtId="164" formatCode="0.00"/><numFmt numFmtId="165" formatCode="0"/></numFmts>
+<fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="12"/><name val="Calibri"/></font></fonts>
+<fills count="6"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>
+<fill><patternFill patternType="solid"><fgColor rgb="FFE4D7F0"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF2C9E6"/></patternFill></fill>
+<fill><patternFill patternType="solid"><fgColor rgb="FF8EB4E3"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEFEAF6"/></patternFill></fill></fills>
+<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FF808080"/></left><right style="thin"><color rgb="FF808080"/></right><top style="thin"><color rgb="FF808080"/></top><bottom style="thin"><color rgb="FF808080"/></bottom><diagonal/></border></borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="13">
+<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+<xf numFmtId="0" fontId="2" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>
+<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>
+<xf numFmtId="0" fontId="1" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1"/>
+<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>
+<xf numFmtId="165" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>
+<xf numFmtId="0" fontId="1" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>
+<xf numFmtId="164" fontId="1" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>
+<xf numFmtId="165" fontId="1" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>
+<xf numFmtId="0" fontId="1" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>
+<xf numFmtId="164" fontId="1" fillId="4" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>
+<xf numFmtId="165" fontId="1" fillId="4" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>
+<xf numFmtId="0" fontId="2" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>
+</cellXfs>
+<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
+</styleSheet>`;
+function xlsxBook(sheetName, rows, widths, merges){   // rows: [[{v, s}]] -> Uint8Array of an .xlsx file
+  const esc = t => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const col = i => { let s = ""; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
+  const body = rows.map((r, ri) => `<row r="${ri + 1}">` + r.map((c, ci) => { if (!c) return ""; const ref = col(ci) + (ri + 1), st = c.s ? ` s="${c.s}"` : "";
+    if (typeof c.v === "number") return `<c r="${ref}"${st}><v>${Math.round(c.v * 100) / 100}</v></c>`;
+    return `<c r="${ref}"${st} t="inlineStr"><is><t xml:space="preserve">${esc(c.v == null ? "" : c.v)}</t></is></c>`; }).join("") + `</row>`).join("");
+  const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>`
+    + `<cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>${body}</sheetData>`
+    + (merges.length ? `<mergeCells count="${merges.length}">${merges.map(m => `<mergeCell ref="${m}"/>`).join("")}</mergeCells>` : "")
+    + `<pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`;
+  const X = s => new TextEncoder().encode(s);
+  return zipStore([
+    { name: "[Content_Types].xml", data: X(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`) },
+    { name: "_rels/.rels", data: X(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`) },
+    { name: "xl/workbook.xml", data: X(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${esc(sheetName)}" sheetId="1" r:id="rId1"/></sheets></workbook>`) },
+    { name: "xl/_rels/workbook.xml.rels", data: X(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`) },
+    { name: "xl/styles.xml", data: X(XSTYLES) },
+    { name: "xl/worksheets/sheet1.xml", data: X(sheet) },
+  ]);
+}
+// columns in the office's order: PPC, OPC 43, SS, WSS, LPP/BLACK, OPC 53, OPC FAST SET (then any other product)
+function openingCols(){
+  const fs = guessKey("OPC 43 FAST SET"), want = [["PPC", "PPC"], ["OPC43", "OPC 43"], ["SS", "SS"], ["WSS", "WSS"], ["BLACK", "LPP/BLACK"], ["OPC53", "OPC 53"], [fs, "OPC FAST SET"]];
+  const cols = want.filter(([k]) => k && PRODS.some(p => p.key === k));
+  for (const p of PRODS) if (!cols.some(([k]) => k === p.key)) cols.push([p.key, String(p.label || p.name).toUpperCase()]);
+  return cols;
+}
+function openingRows(s){
+  const cols = openingCols(), N = cols.length, mt = n => Math.round((n || 0) * 5) / 100;
+  const rows = [], merges = [], DEPNAME = { TPN: "STOCK DEHRADUN TPN", HAR: "STOCK HARRAWALA", DOI: "STOCK DOIWALA" };
+  const line = (label, vals, sl, sv) => rows.push([{ v: label, s: sl }, ...vals.map(v => ({ v, s: sv })), { v: vals.reduce((a, b) => a + b, 0), s: sv }]);
+  rows.push([{ v: dmy(s.date), s: 12 }, { v: "GODOWN OPENING STOCK", s: 1 }, ...Array(N).fill({ v: "", s: 1 })]);
+  merges.push("B1:" + String.fromCharCode(66 + N) + "1");
+  const sum = {};
+  DEPK.forEach((g, gi) => {
+    const d = s.dep[g], sap = cols.map(([k]) => d.sapO[k] || 0), phy = cols.map(([k]) => d.gO[k] || 0), diff = cols.map((_, i) => phy[i] - sap[i]);
+    rows.push([{ v: DEPNAME[g] || "STOCK " + DLAB[g].toUpperCase(), s: 3 }, ...cols.map(([, l]) => ({ v: l, s: 2 })), { v: "TOTAL", s: 2 }]);
+    line("SAP IN MT", sap.map(mt), 3, 4); line("SAP IN BAGS", sap, 3, 5);
+    line("PHYSICAL STOCK IN MT", phy.map(mt), 3, 4); line("PHYSICAL STOCK IN BAGS", phy, 3, 5);
+    line("TOTAL DIFFERENCE PHY. STOCK IN MT", diff.map(mt), 3, 4); line("TOTAL DIFFERENCE PHY. STOCK IN BAGS", diff, 3, 5);
+    diff.forEach((v, i) => { sum[i] = (sum[i] || 0) + v; });
+    const all = cols.map((_, i) => sum[i] || 0), last = gi === DEPK.length - 1;
+    if (g === "HAR" || last) { line("TOTAL OF COMBINE STOCK IN BAGS", all, last ? 9 : 6, last ? 11 : 8); line("TOTAL OF COMBINE STOCK IN MT", all.map(mt), last ? 9 : 6, last ? 10 : 7); }
+  });
+  return { rows, merges, widths: [38, ...Array(N).fill(12), 12] };
+}
+async function downloadOpening(){
+  const date = $("#r-day").value, s = days.get(date), msg = $("#r-msg");
+  if (!s || !s.dep) { msg.textContent = "That day hasn't been worked out (its SAP stock is needed)."; return; }
+  const { rows, merges, widths } = openingRows(s), data = xlsxBook("Opening " + dmy(date), rows, widths, merges);
+  window.__LAST_XLSX = data;
+  if (window.__DHS_PREVIEW) { msg.textContent = "The file is ready. Excel downloads work on your real site; they're blocked inside this preview."; return; }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([data], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+  a.download = "Godown_Opening_Stock_" + date + ".xlsx"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  msg.textContent = "Downloaded the godown opening stock of " + dmy(date) + ".";
+}
 function saveBook(X, wb, name){
   if (window.__DHS_PREVIEW) { X.write(wb, { type: "array", bookType: "xlsx" }); return false; }   // the preview can't download
   const blob = new Blob([X.write(wb, { type: "array", bookType: "xlsx" })], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
@@ -1950,6 +2054,7 @@ $("#d-unit").addEventListener("click", e => { const b = e.target.closest("button
 $("#d-dep").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; depSel = b.dataset.g; const s = days.get($("#d-date").value); if (s && s.dealers) renderDealers(s); });
 $("#d-search").addEventListener("input", () => { const s = days.get($("#d-date").value); if (s && s.dealers) renderDealers(s); });
 $("#r-dayBtn").addEventListener("click", downloadDay);
+$("#r-openBtn").addEventListener("click", downloadOpening);
 $("#r-monthBtn").addEventListener("click", downloadMonth);
 $("#a-depSel").addEventListener("change", renderAuditGrid);
 $("#a-date").addEventListener("change", renderAuditGrid);

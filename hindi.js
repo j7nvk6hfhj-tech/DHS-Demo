@@ -256,6 +256,7 @@
   p(R("Closed: " + DD), m => "बंद: " + m[1]);
   p(R("In progress: " + DD), m => "चालू: " + m[1]);
   p(R("Column (\\d+)"), m => "कॉलम " + m[1]);
+  p(R("Downloaded the godown opening stock of " + DD + "\\."), m => m[1] + " का गोदाम ओपनिंग स्टॉक डाउनलोड हुआ।");
   p(R("Fill in every product, 0 if there are none\\. Still blank: (.+)\\."), m => "हर प्रोडक्ट भरें, न हो तो 0। अभी खाली: " + m[1] + "।");
   p(R("Product in column (\\d+)"), m => "कॉलम " + m[1] + " का प्रोडक्ट");
   p(R("e\\.g\\. (.+?): ([+−-]?[\\d,]+)"), m => "जैसे " + m[1] + ": " + m[2]);
@@ -1482,7 +1483,9 @@
   "Downloads, adjustments and changes in the sale register.": "डाउनलोड, एडजस्टमेंट और सेल रजिस्टर में बदलाव।",
   "Every morning by 11:00: the sale register and the SAP stock screenshot; the physical stock whenever a depot is counted. The day sheet works out everything else.": "हर सुबह 11:00 बजे तक: सेल रजिस्टर और SAP स्टॉक का स्क्रीनशॉट; और जब भी कोई डिपो गिना जाए, उसका फ़िज़िकल स्टॉक। बाकी सब दिन की शीट खुद निकाल लेती है।",
   "Count each depot every (days)": "हर डिपो की गिनती हर (दिन)",
-  "Bags counted can't be below 0.": "गिने गए बैग 0 से कम नहीं हो सकते।"
+  "Bags counted can't be below 0.": "गिने गए बैग 0 से कम नहीं हो सकते।",
+  "Download the godown opening stock": "गोदाम ओपनिंग स्टॉक डाउनलोड करें",
+  "Excel files: the godown opening stock of a day (SAP, physical and the difference, in your usual layout), a day sheet, or a whole month by dealer.": "एक्सेल फ़ाइलें: किसी दिन का गोदाम ओपनिंग स्टॉक (SAP, फ़िज़िकल और अंतर, आपके सामान्य फ़ॉर्मैट में), दिन की शीट, या डीलर-वार पूरा महीना।"
   });
 
   window.DHSHindi = { set, add, tr: s => tr(s), get on() { return on; } };
