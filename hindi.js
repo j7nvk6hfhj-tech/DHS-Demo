@@ -376,6 +376,11 @@
   p(/^(.+) \(dashboard name, not matched\)$/, m => m[1] + " (डैशबोर्ड का नाम, मिलाया नहीं)");
   p(/^(.+) \(SAP code not opened yet\)$/, m => m[1] + " (SAP कोड अभी नहीं खुला)");
   p(/^(.+) \(first bill (\d\d\.\d\d\.\d{4})\)$/, m => m[1] + " (पहला बिल " + m[2] + ")");
+  p(/^(\d+) still to check: the rest are hidden$/, m => m[1] + " जाँचने बाकी: बाकी छिपे हैं");
+  p(/^(\d+) still to check$/, m => m[1] + " जाँचने बाकी");
+  p(/^Show all (\d+)$/, m => "सभी " + m[1] + " दिखाएँ");
+  p(/^All (\d+) checked ✓$/, m => "सभी " + m[1] + " जाँचे गए ✓");
+  p(/^linked by its spelling to (.+)$/, m => "स्पेलिंग से " + m[1] + " से जुड़ा");
   p(/^linked to (.+)$/, m => m[1] + " से जुड़ा");
   p(/^Opening balance · (.+)$/, m => "शुरुआती बैलेंस · " + m[1].replace(/Transport Nagar|Harrawala|Doiwala/g, dep));
   p(/^These names on your starting dealer sheet weren't linked to a SAP dealer, so each one's opening balance sits on its own row, apart from that dealer's billing and dispatches\. If it's the same dealer as one in SAP, pick it: the opening balance moves onto that dealer and the two rows become one\. If it's a different firm, pick Its own dealer\.(?: (\d+) still to check\.)?$/,
@@ -1554,7 +1559,12 @@
   "New dealer: SAP code not opened yet": "नया डीलर: SAP कोड अभी नहीं खुला",
   "new dealer: waiting for its SAP code": "नया डीलर: SAP कोड का इंतज़ार",
   "waiting for its SAP code": "SAP कोड का इंतज़ार",
-  "New in the sale register: is it one of these?": "सेल रजिस्टर में नया: क्या यह इनमें से कोई है?"
+  "New in the sale register: is it one of these?": "सेल रजिस्टर में नया: क्या यह इनमें से कोई है?",
+  "Which SAP dealer each dashboard name is, so dispatches and billing land on the same dealer. Names spelt the same match by themselves. Each choice saves by itself.": "डैशबोर्ड का हर नाम कौन-सा SAP डीलर है, ताकि डिस्पैच और बिलिंग एक ही डीलर पर जाएँ। एक जैसी स्पेलिंग वाले नाम अपने-आप मिल जाते हैं। हर चुनाव अपने-आप सेव होता है।",
+  "Each choice saves by itself.": "हर चुनाव अपने-आप सेव होता है।",
+  "Show only the ones to check": "सिर्फ़ जाँचने वाले दिखाएँ",
+  "Linked by its spelling": "स्पेलिंग से जुड़ा",
+  "Matched by its spelling": "स्पेलिंग से मिला"
   });
 
   window.DHSHindi = { set, add, tr: s => tr(s), get on() { return on; } };
