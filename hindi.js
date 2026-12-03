@@ -385,6 +385,8 @@
   p(/^Show all (\d+)$/, m => "सभी " + m[1] + " दिखाएँ");
   p(/^All (\d+) checked ✓$/, m => "सभी " + m[1] + " जाँचे गए ✓");
   p(/^linked by its spelling to (.+)$/, m => "स्पेलिंग से " + m[1] + " से जुड़ा");
+  p(/^Opened the print view for the end of (.+)\.$/, m => m[1] + " के अंत का प्रिंट खोला।");
+  p(/^Can't save yet\. (.+) Open (those depots|that depot) under Dealer sheet of, and fix the columns\.$/, m => "अभी सेव नहीं हो सकता। " + m[1].replace(/Transport Nagar|Harrawala|Doiwala/g, dep).replace(/ sheet: /g, " शीट: ").replace(/Two columns are set to (.+?)\. Each product can be in one column only\./g, "दो कॉलम $1 पर सेट हैं। हर प्रोडक्ट एक ही कॉलम में हो सकता है।").replace(/No column is set to a product\./g, "कोई कॉलम किसी प्रोडक्ट पर सेट नहीं है।") + " ऊपर \"डीलर शीट\" में " + (m[2] === "that depot" ? "वह डिपो" : "वे डिपो") + " खोलें और कॉलम ठीक करें।");
   p(/^linked to (.+)$/, m => m[1] + " से जुड़ा");
   p(/^Opening balance · (.+)$/, m => "शुरुआती बैलेंस · " + m[1].replace(/Transport Nagar|Harrawala|Doiwala/g, dep));
   p(/^These names on your starting dealer sheet weren't linked to a SAP dealer, so each one's opening balance sits on its own row, apart from that dealer's billing and dispatches\. If it's the same dealer as one in SAP, pick it: the opening balance moves onto that dealer and the two rows become one\. If it's a different firm, pick Its own dealer\.(?: (\d+) still to check\.)?$/,
@@ -1573,7 +1575,21 @@
   "Linked by its spelling": "स्पेलिंग से जुड़ा",
   "Matched by its spelling": "स्पेलिंग से मिला",
   "Select area": "क्षेत्र चुनें",
-  "Pick area": "क्षेत्र चुनें"
+  "Pick area": "क्षेत्र चुनें",
+  "Print stock & dealer balances": "स्टॉक और डीलर बैलेंस प्रिंट करें",
+  "Link changes": "लिंक में बदलाव",
+  "Who linked or changed a dealer name in the two lists above, and when. Newest first.": "ऊपर की दोनों सूचियों में किसने डीलर का नाम जोड़ा या बदला, और कब। सबसे नया पहले।",
+  "No link changes recorded yet. From now on, every change in the two lists above is listed here.": "अभी कोई लिंक बदलाव दर्ज नहीं। अब से ऊपर की दोनों सूचियों का हर बदलाव यहाँ दिखेगा।",
+  "By": "किसने",
+  "Was": "पहले",
+  "Now": "अब",
+  "Starting sheet": "शुरुआती शीट",
+  "Show the latest 15": "नए 15 दिखाएँ",
+  "To start the book again: paste a depot's dealer sheet above and tap Read the pasted rows; then this button works.": "बुक दोबारा शुरू करने के लिए: ऊपर किसी डिपो की डीलर शीट पेस्ट करें और \"पेस्ट की गई लाइनें पढ़ें\" टैप करें; फिर यह बटन चलेगा।",
+  "The print view is ready. Printing works on your real site; it's blocked inside this preview.": "प्रिंट तैयार है। प्रिंट आपकी असली साइट पर चलता है; इस प्रीव्यू में बंद है।",
+  "Your browser blocked the print window. Allow pop-ups for this site, then tap Print again.": "ब्राउज़र ने प्रिंट विंडो रोक दी। इस साइट के लिए पॉप-अप चालू करें, फिर दोबारा प्रिंट टैप करें।",
+  "not matched": "मिलाया नहीं",
+  "not checked": "जाँचा नहीं"
   });
 
   window.DHSHindi = { set, add, tr: s => tr(s), get on() { return on; } };

@@ -209,7 +209,7 @@ function daySummary(day, list){
     // (Self orders are left out: they go when the customer's own vehicle arrives, which says nothing about the yard's pace)
     // 15 Nov fix: the database can't store a list inside a list, so each order is a small record {q, d, c}. Before this,
     // every day's totals were refused (silently), so past days were missing from Summary and the estimate learned nothing.
-    flow: list.filter(o => !isSelf(o.vehicle) && !isFac(o)).map(o => ({ q: o.qAt ?? qAt(o), d: o.executedAt ?? null, c: o.status === "Cancelled" ? (o.cancelledAt || -1) : null })), updatedAt: Date.now() };
+    flow: list.filter(o => !isSelf(o.vehicle) && !isFac(o)).map(o => ({ q: o.qAt ?? qAt(o), d: o.executedAt ?? null, c: o.status === "Cancelled" ? (o.cancelledAt || -1) : null, a: areaOf(o) })), updatedAt: Date.now() };
 }
 function addAgg(t, a){ for (const k of ["n","Pending","Hold","Dispatched","Cancelled","bags","pbags","hbags","cbags","tsum","tn"]) t[k] += a[k] || 0; if (a.last != null && (t.last == null || a.last > t.last)) t.last = a.last; return t; }
 const emptyAgg = () => ({ n:0, Pending:0, Hold:0, Dispatched:0, Cancelled:0, bags:0, pbags:0, hbags:0, cbags:0, tsum:0, tn:0, last:null });
@@ -303,14 +303,17 @@ function etaModel(flows, todayKey){
 }
 async function loadEta(){
   if (!fdb || !S.today) return;
-  try { const c = JSON.parse(localStorage.getItem("dhs.eta") || "null"); if (c && c.day === S.today && c.model && c.model.v === 3) { S.eta = c.model; return; } } catch(e){}
+  try { const c = JSON.parse(localStorage.getItem("dhs.eta") || "null"); if (c && c.day === S.today && c.model && c.model.v === 3 && c.byArea) { S.eta = c.model; S.etaA = c.byArea; return; } } catch(e){}
   try {
     const from = dayKey(Date.parse(S.today + "T12:00:00") - ETA_HISTORY_DAYS * 864e5);
     const snap = await getDocs(query(fsCollection(fdb, "daysum"), where("day", ">=", from), where("day", "<", S.today)));   // the last 6 months
-    const flows = []; for (const d of snap.docs) flows.push(...(d.data().flow || []).map(x => Array.isArray(x) ? x : [x.q ?? null, x.d ?? null, x.c ?? null]));
-    for (const o of (S.all || [])) if (o.day === S.today && !isSelf(o.vehicle)) flows.push([o.qAt ?? qAt(o), o.executedAt ?? null, o.status === "Cancelled" ? (o.cancelledAt || -1) : null]);
+    const flows = []; for (const d of snap.docs) flows.push(...(d.data().flow || []).map(x => Array.isArray(x) ? x : [x.q ?? null, x.d ?? null, x.c ?? null, x.a ?? null]));
+    for (const o of (S.all || [])) if (o.day === S.today && !isSelf(o.vehicle) && !isFac(o)) flows.push([o.qAt ?? qAt(o), o.executedAt ?? null, o.status === "Cancelled" ? (o.cancelledAt || -1) : null, areaOf(o)]);
     S.eta = etaModel(flows, S.today);
-    try { localStorage.setItem("dhs.eta", JSON.stringify({ day: S.today, model: S.eta })); } catch(e){}
+    // each area's own pace (3 Dec 2026), learned from the days that record the area (days before that get it when the Admin
+    // recalculates their month); used for an area's orders once it has enough working days, else the overall pace
+    S.etaA = {}; for (const a of AREAS) S.etaA[a] = etaModel(flows.filter(f => f[3] === a), S.today);
+    try { localStorage.setItem("dhs.eta", JSON.stringify({ day: S.today, model: S.eta, byArea: S.etaA })); } catch(e){}
     render();
   } catch(e){ /* no estimate this time; the rest of the dashboard is unaffected */ }
 }
@@ -324,9 +327,11 @@ function etaWhen(t){
   return new Date(t).toLocaleDateString("en-IN", { weekday: "short" }) + " " + tm;
 }
 // How far off past estimates usually were (half were closer), rounded to 15 minutes; at least 15 minutes.
-const etaSpread = () => { const m = Math.max(15, Math.round(((S.eta && (S.eta.use === "avg" ? S.eta.errA : S.eta.errQ)) || 0) / 900e3) * 15); return m < 60 ? m + " min" : Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : ""); };
-const etaFor = o => !(o && o.status === "Pending" && o.queue && S.eta && S.eta.ready) ? null
-  : S.eta.use === "avg" ? Math.max(Date.now(), o.orderAt + S.eta.avgWait) : etaAt(S.eta, Date.now(), o.queue);
+// the model for an order: its area's own, once that has learned enough; else everything together
+const etaMd = o => { const a = S.etaA && S.etaA[areaOf(o)]; return a && a.ready ? a : S.eta; };
+const etaSpread = o => { const md = o ? etaMd(o) : S.eta; const m = Math.max(15, Math.round(((md && (md.use === "avg" ? md.errA : md.errQ)) || 0) / 900e3) * 15); return m < 60 ? m + " min" : Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : ""); };
+const etaFor = o => { const md = o && etaMd(o); return !(o && o.status === "Pending" && o.queue && md && md.ready) ? null
+  : md.use === "avg" ? Math.max(Date.now(), o.orderAt + md.avgWait) : etaAt(md, Date.now(), o.queue); };
 const etaSpan = o => { const t = etaFor(o); return t ? `<span class="eta" title="Estimate learned from all past dispatches">${T("Expected")} ~${esc(etaWhen(t))}</span>` : ""; };
 function renderEtaBox(){
   const box = $("etaBox"); if (!box) return; const md = S.eta;
@@ -336,7 +341,8 @@ function renderEtaBox(){
   box.innerHTML = `<b>Dispatch time estimate</b>
     <span>About <b>${Math.round(md.m / 60000)} min</b> per order (usually ${Math.round(md.lo / 60000)}–${Math.round(md.hi / 60000)}), dispatching ${fmtTime(midnight(Date.now()) + md.start)}–${fmtTime(midnight(Date.now()) + md.end)}${closed.length ? ", none on " + closed.join(", ") : ""}. Learned from ${md.days} working days since ${esc(fmtDay(md.from))}${md.from.slice(0, 4) !== S.today.slice(0, 4) ? " " + md.from.slice(0, 4) : ""}${md.hl ? `, recent weeks counting more (a day ${md.hl} days back counts half)` : ", every day counting the same"}.</span>
     ${md.n ? `<span class="hint">Checked on ${md.n} orders from the last ${ETA_CHECK_DAYS} days: estimating by place in line was off by <b>${dur(md.errQ)}</b> (half the orders were closer than this); using the average wait (${dur(md.avgWait)}) would have been off by <b>${dur(md.errA)}</b>.
-      Using <b>${md.use === "avg" ? "the average wait" : "place in line"}</b>, because it was closer.</span>` : ""}`;
+      Using <b>${md.use === "avg" ? "the average wait" : "place in line"}</b>, because it was closer.</span>` : ""}
+    ${S.etaA ? `<span class="hint"><b>By area:</b> ${AREAS.map(a => { const x = S.etaA[a]; return esc(a) + (x && x.ready ? `: its own pace, about ${Math.round(x.m / 60000)} min per order` : `: learning (${x ? x.days : 0} of ${ETA_MIN_DAYS} working days), uses the overall pace meanwhile`); }).join("; ")}.</span>` : ""}`;
 }
 
 // Recompute one day's totals from its full list of orders and save them.
@@ -1229,7 +1235,8 @@ function excelRowAll(o){
     "Phone": o.phone || "", "Location": o.location || "", "Products": fmtItems(o), "Total Bags": +o.bags || 0, "Vehicle": o.vehicle || "", "Driver": o.driver || "", "Dispatch Depot": o.depot || "",
     "Status": o.status, "Hold / Cancel Reason": o.status === "On hold" ? (o.holdNote || "") : o.status === "Cancelled" ? (o.cancelNote || "") : "",
     "Cancelled By": o.status === "Cancelled" && o.cancelledBy ? nameOf(o.cancelledBy) : "", "Cancelled At": o.status === "Cancelled" ? isoDT(o.cancelledAt) : "", "Dispatched Date & Time": isoDT(o.executedAt), "Time Taken (h:mm)": hm(o.taken), "Time Taken (minutes)": o.taken != null ? Math.round(o.taken / 60000) : "",
-    "Remarks": o.remarks || "", "Entered by": nameOf(o.createdBy), "Last Changed By": o.updatedBy ? nameOf(o.updatedBy) : "", "Last Changed At": isoDT(o.updatedAt) };
+    "Remarks": o.remarks || "", "Entered by": nameOf(o.createdBy), "Last Changed By": o.updatedBy ? nameOf(o.updatedBy) : "", "Last Changed At": isoDT(o.updatedAt),
+    "Dispatch Area": areaOf(o) };   // last, like the emailed files, so older files still line up in the master file
 }
 // Time taken (per order and the averages) goes only into the Admin's Excel files.
 function excelRow(o){
@@ -1794,7 +1801,7 @@ function showTicket(){
   const o = (S.all||[]).find(x => x.id === S.lastId); const box = $("lastTicket");
   if (!o) { box.hidden = true; return; }
   box.hidden = false;
-  const et = etaFor(o), etx = et ? ` · expected around ${etaWhen(et)}, give or take ${etaSpread()}` : "";
+  const et = etaFor(o), etx = et ? ` · expected around ${etaWhen(et)}, give or take ${etaSpread(o)}` : "";
   const ahead = o.queue ? (o.queue === 1 ? "Next to be dispatched" : `${o.queue - 1} order${o.queue - 1 === 1 ? "" : "s"} ahead of it`) + etx
     : o.status === "On hold" ? "On hold: out of the queue until released"
     : o.status === "Scheduled" ? "Advance order: goes into the queue on " + esc(longDay(o.day)) : esc(o.status);
@@ -2506,7 +2513,7 @@ document.addEventListener("change", async e => {
 /* ---------- Refresh (next to "Live") ----------
    Loads the newer version if one has been uploaded since this page opened; otherwise reconnects every live list
    and reloads the Summary totals, without reloading the page. Change APP_VERSION with every upload. */
-const APP_VERSION = "2026-12-03b";
+const APP_VERSION = "2026-12-03c";
 async function refreshNow(){
   const b = $("refreshBtn"); if (!b || b.disabled || !S.me) return;
   b.disabled = true; b.classList.add("spin");

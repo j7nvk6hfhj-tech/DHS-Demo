@@ -514,6 +514,7 @@ table.sheet.ck td.st.amb { background: none; }
 #ck-reason { min-height: 3.2rem; }
 .linkrow .nm small.warn { color: var(--warn, #9c5700); font-weight: 600; }
 .leftbar { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; padding: 4px 0 8px; } .leftbar .warn { color: var(--warn, #9c5700); font-weight: 600; } .leftbar small { flex-basis: 100%; }
+table.linklog { border-collapse: collapse; width: 100%; font-size: 13px; } table.linklog th, table.linklog td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line, #ddd); vertical-align: top; } table.linklog th { font-weight: 700; white-space: nowrap; } table.linklog td:first-child { white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -614,7 +615,7 @@ table.sheet.ck td.st.amb { background: none; }
         <div class="field"><label class="lbl" for="r-day">Day sheet of</label><input type="date" id="r-day"></div>
         <div class="field"><label class="lbl" for="r-month">Month by dealer</label><input type="month" id="r-month"></div>
       </div>
-      <div class="actions"><button class="btn" id="r-openBtn" type="button">Download stock &amp; dealer balances (end of the day)</button><button class="btn ghost" id="r-dayBtn" type="button">Download the day sheet</button><button class="btn ghost" id="r-monthBtn" type="button">Download the month</button></div>
+      <div class="actions"><button class="btn" id="r-openBtn" type="button">Download stock &amp; dealer balances (end of the day)</button><button class="btn ghost" id="r-printBtn" type="button">Print stock &amp; dealer balances</button><button class="btn ghost" id="r-dayBtn" type="button">Download the day sheet</button><button class="btn ghost" id="r-monthBtn" type="button">Download the month</button></div>
       <p class="hint" id="r-msg"></p>
     </div>
     <div class="panel" id="adjPanel">
@@ -659,6 +660,7 @@ table.sheet.ck td.st.amb { background: none; }
       <div class="actions"><button class="btn ghost" id="s-read" type="button">Read the pasted rows</button><span class="hint" id="s-readMsg"></span></div>
       <div id="s-rows"></div>
       <div class="actions"><button class="btn" id="s-save" type="button" disabled>Save the start and dealer balances</button><span class="hint" id="s-saveMsg"></span></div>
+      <p class="err" id="s-why" aria-live="polite"></p>
     </div>
     <div class="panel">
       <div class="phead"><div><h3>Products</h3><p class="hint">Which of your products each SAP name is. Pre-filled with the best match; check once, and again only when a new product appears.</p></div></div>
@@ -672,6 +674,10 @@ table.sheet.ck td.st.amb { background: none; }
     <div class="panel">
       <div class="phead"><div><h3>Dealers</h3><p class="hint">Which SAP dealer each dashboard name is, so dispatches and billing land on the same dealer. Names spelt the same match by themselves. Each choice saves by itself.</p></div></div>
       <div id="m-deal" class="links"></div>
+    </div>
+    <div class="panel">
+      <div class="phead"><div><h3>Link changes</h3><p class="hint">Who linked or changed a dealer name in the two lists above, and when. Newest first.</p></div></div>
+      <div id="m-log"></div>
     </div>
     <div class="panel">
       <div class="phead"><div><h3>11:00 reminder</h3><p class="hint">If the morning upload (sale register, SAP stock and physical stock) isn't done by 11:00, this person gets an email and your Brief shows it.</p></div></div>
@@ -1938,6 +1944,63 @@ async function downloadOpening(){
   a.download = "DHS_Stock_and_Dealers_" + date + ".xlsx"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   msg.textContent = "Downloaded the stock and dealer balances at the end of " + dmy(date) + ".";
 }
+/* ---------- Print (3 Dec 2026): the same end-of-day sheets as the Excel, on paper ----------
+   The sheets are drawn as tables with the Excel file's own colours, borders and number formats (read from XSTYLES), one
+   sheet per page, and printed from a separate window (so only the sheets print, inside the dashboard too). */
+let XCSS = null;
+function xlCss(){
+  if (XCSS) return XCSS;
+  const d = new DOMParser().parseFromString(XSTYLES, "application/xml"), q = (el, sel) => [...el.getElementsByTagName(sel)];
+  const rgb = el => { const c = el && el.getElementsByTagName("color")[0]; return c && c.getAttribute("rgb") ? "#" + c.getAttribute("rgb").slice(2) : null; };
+  const fonts = q(d, "fonts")[0] ? q(q(d, "fonts")[0], "font").map(f => ({ b: !!f.getElementsByTagName("b")[0], sz: +(f.getElementsByTagName("sz")[0] || { getAttribute: () => 11 }).getAttribute("val"), c: rgb(f) })) : [];
+  const fills = q(q(d, "fills")[0], "fill").map(f => { const g = f.getElementsByTagName("fgColor")[0]; return g && g.getAttribute("rgb") ? "#" + g.getAttribute("rgb").slice(2) : null; });
+  const borders = q(q(d, "borders")[0], "border").map(b => ["left", "right", "top", "bottom"].map(side => { const e = b.getElementsByTagName(side)[0], st = e && e.getAttribute("style");
+    return st ? `border-${side}:${st === "medium" ? 2 : 1}px solid ${rgb(e) || "#808080"};` : ""; }).join(""));
+  const xfs = q(q(d, "cellXfs")[0], "xf").map(x => { const f = fonts[+x.getAttribute("fontId")] || {}, al = x.getElementsByTagName("alignment")[0];
+    return { nf: +x.getAttribute("numFmtId"), css: (f.b ? "font-weight:700;" : "") + (f.sz && f.sz !== 11 ? `font-size:${f.sz / 11}em;` : "") + (f.c ? `color:${f.c};` : "")
+      + (fills[+x.getAttribute("fillId")] ? `background:${fills[+x.getAttribute("fillId")]};` : "") + (borders[+x.getAttribute("borderId")] || "")
+      + (al && al.getAttribute("horizontal") ? `text-align:${al.getAttribute("horizontal")};` : "") + (al && al.getAttribute("wrapText") ? "white-space:normal;" : "") }; });
+  return (XCSS = xfs);
+}
+function printSheetsHtml(title, sheets){
+  const xfs = xlCss(), h = t => String(t == null ? "" : t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const fmt = (v, nf) => typeof v !== "number" ? h(v) : nf === 164 ? v.toFixed(2) : nf === 166 ? (v > 0 ? "+" + inr(v) + " EXTRA" : v < 0 ? "−" + inr(-v) + " SHORT" : "0") : String(Math.round(v * 100) / 100);
+  const colN = a => [...a].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;
+  const cellRef = r => { const m = /^([A-Z]+)(\d+)$/.exec(r); return [+m[2] - 1, colN(m[1])]; };
+  const body = sheets.map(sh => {
+    const span = {}, hidden = new Set();
+    for (const m of sh.merges || []) { const [a, b] = m.split(":"), [r0, c0] = cellRef(a), [r1, c1] = cellRef(b); span[r0 + "," + c0] = [r1 - r0 + 1, c1 - c0 + 1];
+      for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (r !== r0 || c !== c0) hidden.add(r + "," + c); }
+    const ncol = Math.max(sh.widths.length, ...sh.rows.map(r => r.length)), tot = sh.widths.reduce((t, w) => t + w, 0) || 1;
+    return `<section><h2>${h(sh.name)}</h2><table><colgroup>${sh.widths.map(w => `<col style="width:${(w / tot * 100).toFixed(2)}%">`).join("")}</colgroup>`
+      + sh.rows.map((r, ri) => `<tr${r.ht ? ` style="height:${r.ht * 1.33}px"` : ""}>` + Array.from({ length: ncol }, (_, ci) => { if (hidden.has(ri + "," + ci)) return ""; const c = r[ci], sp = span[ri + "," + ci], x = c && c.s != null ? xfs[c.s] || {} : {};
+        return `<td${sp ? `${sp[0] > 1 ? ` rowspan="${sp[0]}"` : ""}${sp[1] > 1 ? ` colspan="${sp[1]}"` : ""}` : ""}${x.css ? ` style="${x.css}"` : ""}${c && typeof c.v === "number" ? ` class="n"` : ""}>${c ? fmt(c.v, x.nf) : ""}</td>`; }).join("") + `</tr>`).join("")
+      + `</table></section>`; }).join("");
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${h(title)}</title><style>
+    @page{size:A4 portrait;margin:10mm}
+    body{font-family:Calibri,Carlito,Arial,sans-serif;font-size:10.5px;color:#000;margin:0}
+    header{display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid #000;margin-bottom:6px;padding-bottom:3px}
+    header b{font-size:14px} section{break-inside:auto} section+section{break-before:page} h2{font-size:12px;margin:8px 0 4px}
+    table{border-collapse:collapse;width:100%;table-layout:fixed} td{padding:2px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle} td.n{text-align:right;font-variant-numeric:tabular-nums}
+    tr{break-inside:avoid} *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .bar{position:sticky;top:0;background:#fff;padding:8px 0;display:flex;gap:8px} @media print{.bar{display:none}}
+    .bar button{font:inherit;font-size:13px;padding:6px 14px;border:1px solid #888;border-radius:6px;background:#f2f2f2;cursor:pointer}
+  </style></head><body><div class="bar"><button onclick="print()">Print</button><button onclick="close()">Close</button></div>
+  <header><b>DHS Logistics · ${h(title)}</b><span>Printed ${h(new Date().toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }))}</span></header>${body}</body></html>`;
+}
+function printOpening(){
+  const date = $("#r-day").value, next = date && addDay(date, 1), s = days.get(next), msg = $("#r-msg");
+  if (!date) return;
+  if (!s || !s.dep) { msg.textContent = "The end of " + dmy(date) + " needs the SAP stock of " + dmy(next) + " (uploaded on the morning of " + dmy(next) + ")."; return; }
+  const [stock, check] = openingRows(s, date), html = printSheetsHtml("Stock and dealer balances, end of " + dmy(date), [stock, dealerRows(s, date), check]);
+  window.__LAST_PRINT = html;
+  if (window.__DHS_PREVIEW) { msg.textContent = "The print view is ready. Printing works on your real site; it's blocked inside this preview."; return; }
+  const w = window.open("", "_blank");
+  if (!w) { msg.textContent = "Your browser blocked the print window. Allow pop-ups for this site, then tap Print again."; return; }
+  w.document.open(); w.document.write(html); w.document.close(); w.focus();
+  setTimeout(() => { try { w.print(); } catch (e) {} }, 400);
+  msg.textContent = "Opened the print view for the end of " + dmy(date) + ".";
+}
 function saveBook(X, wb, name){
   if (window.__DHS_PREVIEW) { X.write(wb, { type: "array", bookType: "xlsx" }); return false; }   // the preview can't download
   const blob = new Blob([X.write(wb, { type: "array", bookType: "xlsx" })], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
@@ -1986,10 +2049,10 @@ function renderSetup(){
     : "Pick the starting day, then paste each depot's dealer sheet of that morning (minus = pendency, plus = advance). Upload that day's SAP stock on Morning upload too.";
   if (!$("#s-date").value) $("#s-date").value = setup.start || istDay();
   const seg = $("#s-dep"); if (!seg.childElementCount) for (const d of DEP) { const b = el("button", "", d.label); b.type = "button"; b.dataset.g = d.k; seg.append(b); }
-  for (const b of seg.children) { b.setAttribute("aria-pressed", String(b.dataset.g === pasteDep)); b.textContent = DLAB[b.dataset.g] + (pasted[b.dataset.g] ? " ✓" : ""); }
+  for (const b of seg.children) { b.setAttribute("aria-pressed", String(b.dataset.g === pasteDep)); b.textContent = DLAB[b.dataset.g] + (pasted[b.dataset.g] ? (colsProblem(b.dataset.g) ? " ⚠" : " ✓") : ""); }
   $("#s-pasteHint").textContent = "Copy the dealer rows from Excel: the name, then one column per product, in any order (copy the heading row too and the page picks the products up from it). Bags; minus = pendency, plus = advance. You can change which product each column is after reading.";
   renderPasted();
-  renderProductMatch(); renderSheetNames(); renderDealerMatch(); renderRemind(); renderCapacity(); renderAccess();
+  renderProductMatch(); renderSheetNames(); renderDealerMatch(); renderLinkLog(); renderRemind(); renderCapacity(); renderAccess();
 }
 function dealerOptions(){
   const ids = new Map(); for (const [code, nm] of Object.entries(salesName)) ids.set(code, nm + " · " + code);
@@ -2067,6 +2130,11 @@ function renderCols(box){
 function renderPasted(){
   const box = $("#s-rows"); box.replaceChildren(); const rows = pasted[pasteDep];
   $("#s-save").disabled = !DEPK.some(g => pasted[g]) || DEPK.some(g => pasted[g] && colsProblem(g));
+  // say why the button is off (3 Dec 2026): a column problem shows only while that depot's sheet is open above
+  const bad = DEPK.filter(g => pasted[g] && colsProblem(g));
+  $("#s-why").textContent = !DEPK.some(g => pasted[g]) ? "To start the book again: paste a depot's dealer sheet above and tap Read the pasted rows; then this button works."
+    : bad.length ? "Can't save yet. " + bad.map(g => DLAB[g] + " sheet: " + colsProblem(g)).join(" ") + " Open " + (bad.length > 1 ? "those depots" : "that depot") + " under Dealer sheet of, and fix the columns." : "";
+  $("#s-why").className = bad.length ? "err" : "hint";
   if (!rows) return;
   const opts = dealerOptions();
   renderCols(box);
@@ -2166,10 +2234,16 @@ function leftBar(k, n, total){
   bar.append(el("small", "hint", "Each choice saves by itself."));
   return bar;
 }
+// what a choice means, in words (also kept in the change record, so it reads the same later)
+const choiceText = (field, v) => v === "OWN" ? "its own dealer" : v === "WAIT" ? "waiting for its SAP code" : v ? whoLabel(canon(v)) : field === "merge" ? "not checked" : "not matched";
 async function saveChoice(field, key, value, label){
   const next = { ...(setup[field] || {}) }; if (value) next[key] = value; else delete next[key];
+  // the change record (3 Dec 2026): who changed which link, from what to what, and when; the newest 300 are kept
+  const old = (setup[field] || {})[key] || "";
+  const entry = { at: new Date().toISOString(), by: me, list: field === "merge" ? "sheet" : "dashboard", name: label, from: choiceText(field, old), to: choiceText(field, value) };
+  const linkLog = [entry, ...(setup.linkLog || [])].slice(0, 300);
   try {
-    await setDoc(doc(fdb, "bookConfig", "setup"), { ...setup, [field]: next }); setup[field] = next; autoMap = null;
+    await setDoc(doc(fdb, "bookConfig", "setup"), { ...setup, [field]: next, linkLog }); setup[field] = next; setup.linkLog = linkLog; autoMap = null;
     toast("Saved: " + label + " → " + (value === "OWN" ? "its own dealer" : value === "WAIT" ? "waiting for its SAP code" : value ? whoLabel(canon(value)) : "not checked yet"));
     compute(); renderAll(); saveBrief();
   } catch (e) { toast("Couldn't save. Only the Admin can change this."); renderSetup(); }
@@ -2182,6 +2256,19 @@ function newSugs(nm, s, name){
   nm.append(el("small", "", "New in the sale register: is it one of these?"));
   for (const f of list) { const b = el("button", "btn ghost small sug", f.name + " · " + f.code + " (first bill " + dmy(f.first) + ")"); b.type = "button";
     b.addEventListener("click", () => { if (![...s.options].some(o => o.value === f.code)) { const o = el("option", "", f.name + " · " + f.code); o.value = f.code; s.append(o); } s.value = f.code; s.dispatchEvent(new Event("change")); }); nm.append(b); }
+}
+// the change record of the two name lists, newest first
+let logAll = false;
+function renderLinkLog(){
+  const box = $("#m-log"); if (!box) return; box.replaceChildren();
+  const log = setup.linkLog || [];
+  if (!log.length) { box.append(el("p", "hint", "No link changes recorded yet. From now on, every change in the two lists above is listed here.")); return; }
+  const t = el("table", "linklog"), hd = el("tr"); for (const h of ["When", "By", "List", "Name", "Was", "Now"]) hd.append(el("th", "", h)); t.append(hd);
+  for (const e of logAll ? log : log.slice(0, 15)) { const r = el("tr");
+    for (const v of [dmy(istDay(Date.parse(e.at))) + " " + timeOf(e.at), nameOfEmail(e.by), e.list === "sheet" ? "Starting sheet" : "Dashboard names", e.name, e.from, e.to]) r.append(el("td", "", v));
+    t.append(r); }
+  const wrap = el("div", "tscroll"); wrap.append(t); box.append(wrap);
+  if (log.length > 15) { const b = el("button", "btn ghost small", logAll ? "Show the latest 15" : "Show all " + log.length); b.type = "button"; b.addEventListener("click", () => { logAll = !logAll; renderLinkLog(); }); box.append(b); }
 }
 function renderDealerMatch(){
   const box = $("#m-deal"); box.replaceChildren();
@@ -2353,6 +2440,7 @@ $("#d-dep").addEventListener("click", e => { const b = e.target.closest("button"
 $("#d-search").addEventListener("input", () => { const s = days.get($("#d-date").value); if (s && s.dealers) renderDealers(s); });
 $("#r-dayBtn").addEventListener("click", downloadDay);
 $("#r-openBtn").addEventListener("click", downloadOpening);
+$("#r-printBtn").addEventListener("click", printOpening);
 $("#r-monthBtn").addEventListener("click", downloadMonth);
 $("#a-depSel").addEventListener("change", renderAuditGrid);
 $("#a-date").addEventListener("change", renderAuditGrid);

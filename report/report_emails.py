@@ -32,7 +32,14 @@ from openpyxl.utils import get_column_letter
 IST = ZoneInfo("Asia/Kolkata")
 COLUMNS = ["Order ID", "Date", "Order of the Day", "Order Date & Time", "Scheduled For", "Dealer", "Party", "Phone", "Location", "Products",
            "Total Bags", "Vehicle", "Driver", "Dispatch Depot", "Status", "Hold / Cancel Reason", "Cancelled By", "Cancelled At", "Dispatched Date & Time", "Time Taken (h:mm)",
-           "Time Taken (minutes)", "Remarks", "Entered by", "Last Changed By", "Last Changed At"]
+           "Time Taken (minutes)", "Remarks", "Entered by", "Last Changed By", "Last Changed At", "Dispatch Area"]
+# "Dispatch Area" (3 Dec 2026) is the last column, so files made before it still line up when the master file combines them.
+AREAS = ["TP/Harrawala", "Rishikesh", "Doiwala", "Vikasnagar"]
+DEPOT_AREA = {"Transport Nagar": "TP/Harrawala", "Harrawala": "TP/Harrawala", "Doiwala": "Doiwala", "Rishikesh": "Rishikesh", "Vikasnagar": "Vikasnagar"}
+
+def area_of(o):
+    """The order's dispatch area: its "area", or (older orders) the area of its depot. Same rule as the dashboard."""
+    return o.get("area") if o.get("area") in AREAS else DEPOT_AREA.get(o.get("depot") or "", "")
 
 
 # ---------- helpers (same rules as the dashboard) ----------
@@ -136,7 +143,7 @@ def row(o, names):
             iso_dt(o.get("cancelledAt")) if o["status"] == "Cancelled" else "",
             iso_dt(o.get("dispatchedAt")), hm(o["taken"]), round(o["taken"] / 60000) if o["taken"] is not None else "",
             o.get("remarks", ""), names.get(o.get("createdBy"), o.get("createdBy") or ""),
-            names.get(o.get("updatedBy"), o.get("updatedBy") or "") if o.get("updatedBy") else "", iso_dt(o.get("updatedAt"))]
+            names.get(o.get("updatedBy"), o.get("updatedBy") or "") if o.get("updatedBy") else "", iso_dt(o.get("updatedAt")), area_of(o)]
 
 
 # ---------- Excel ----------
