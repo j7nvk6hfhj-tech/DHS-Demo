@@ -640,6 +640,9 @@
   "Transport Nagar": "ट्रांसपोर्ट नगर",
   "Harrawala": "हर्रावाला",
   "Doiwala": "डोईवाला",
+  "Rishikesh": "ऋषिकेश",
+  "Vikasnagar": "विकासनगर",
+  "TP/Harrawala": "TP/हर्रावाला",
   "TP + Harrawala": "TP + हर्रावाला",
   "Vehicle no.": "गाड़ी नंबर",
   "Driver": "ड्राइवर",
@@ -1568,7 +1571,9 @@
   "Each choice saves by itself.": "हर चुनाव अपने-आप सेव होता है।",
   "Show only the ones to check": "सिर्फ़ जाँचने वाले दिखाएँ",
   "Linked by its spelling": "स्पेलिंग से जुड़ा",
-  "Matched by its spelling": "स्पेलिंग से मिला"
+  "Matched by its spelling": "स्पेलिंग से मिला",
+  "Select area": "क्षेत्र चुनें",
+  "Pick area": "क्षेत्र चुनें"
   });
 
   window.DHSHindi = { set, add, tr: s => tr(s), get on() { return on; } };

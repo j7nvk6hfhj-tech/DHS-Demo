@@ -31,6 +31,11 @@ rules_version = '2';
 // ledger keeps a copy for the Admin (stockDeleted); corrections need a reason. The Admin's Brief reads stockBrief/latest,
 // which the ledger saves. config/brief (the Brief's alert limits) is the Admin's only. config/stockLink holds when the
 // link started (set by the Admin's first visit to that version; every config record is changed by the Admin only).
+// 3 Dec 2026: dispatch areas. Every new order must carry its area ("area": TP/Harrawala, Rishikesh, Doiwala or Vikasnagar),
+// whoever enters it (Admins and Dhaam Buniyaad included). Staff may change only orders of the areas the Admin ticked for them
+// (members/<email>.areas; not set yet = every area); they may move an order to another area. An order with no area (entered
+// before areas) can be changed only by the Admin, or by someone whose areas aren't set yet. The dispatch depot must belong to
+// the order's area (or be JK Factory). New depots: Rishikesh and Vikasnagar.
 // 19 Nov 2026: the same rights, checked with far less work. Firebase stops checking a change after a set amount of work
 // and then refuses it; the long checks (staff marking an order dispatched) had reached that limit once the maintenance
 // record existed. Each check now works out the person's designation once (roleNow) and passes it on, instead of
@@ -77,8 +82,19 @@ service cloud.firestore {
         // an order on hold can't be dispatched
         && !(d.get('hold', false) == true && d.get('dispatchedAt', null) != null)
         // dispatch depot: empty, or one of the depots
-        && d.get('depot', '') in ['', 'Transport Nagar', 'Harrawala', 'Doiwala', 'JK Factory'];
+        && d.get('depot', '') in ['', 'Transport Nagar', 'Harrawala', 'Doiwala', 'Rishikesh', 'Vikasnagar', 'JK Factory']
+        // area (3 Dec 2026): empty only on older orders; the depot must be in it
+        && d.get('area', '') in ['', 'TP/Harrawala', 'Rishikesh', 'Doiwala', 'Vikasnagar']
+        && (d.get('area', '') == '' || d.get('depot', '') in ['', 'JK Factory'] || depotArea(d.get('depot', '')) == d.get('area', ''));
     }
+    // dispatch areas (3 Dec 2026)
+    function depotArea(dep) {
+      return {'Transport Nagar': 'TP/Harrawala', 'Harrawala': 'TP/Harrawala', 'Doiwala': 'Doiwala', 'Rishikesh': 'Rishikesh', 'Vikasnagar': 'Vikasnagar'}.get(dep, '');
+    }
+    // an order's area: its "area", or (older orders) the area of its depot
+    function areaOfOrder(d) { return d.get('area', '') != '' ? d.get('area', '') : depotArea(d.get('depot', '')); }
+    // may this person handle an order of area a? (my = the areas ticked for them, or null if not set yet = every area)
+    function areaMine(r, my, a) { return r == 'admin' || my == null || (a != '' && a in my); }
     // Order time must be "now" for everyone except the Admin (30 minutes' leeway for a slow connection or phone clock).
     function nowish(t) { return t is number && t > request.time.toMillis() - 1800000 && t < request.time.toMillis() + 300000; }
     // Start of today in India (UTC+5:30), in milliseconds.
@@ -95,7 +111,11 @@ service cloud.firestore {
       let upgrade = r == 'admin' && ch.hasOnly(['day', 'open', 'dispatchedAt', 'dispatchedBy']);
       let wasOut = o.get('dispatchedAt', null) != null;
       let newly = !wasOut && n.get('dispatchedAt', null) != null;
+      // the person's areas, read once (the same record roleNow read)
+      let my = r == 'admin' ? null : get(memberPath()).data.get('areas', null);
       return staffR(r) && consistent(n) && !ch.hasAny(['createdBy', 'createdAt'])
+        // only orders of their own areas; an order keeps an area once it has one (it can move to another)
+        && areaMine(r, my, areaOfOrder(o)) && (o.get('area', '') == '' || n.get('area', '') != '')
         && (upgrade || (n.get('updatedBy', '') == myEmail() && n.get('updatedAt', 0) is number))
         && (upgrade || !newly || dispatchReady(n))
         && (upgrade || cancelRecordOk(n, o, ch))
@@ -108,7 +128,7 @@ service cloud.firestore {
     function dispatchReady(n) {
       return n.get('phone', '') is string && n.get('phone', '').matches('^[^0-9]*([0-9][^0-9]*){10,}$')
         && n.get('vehicle', '') is string && n.get('vehicle', '').matches('.*[A-Za-z0-9].*')
-        && n.get('depot', '') in ['Transport Nagar', 'Harrawala', 'Doiwala', 'JK Factory']
+        && n.get('depot', '') in ['Transport Nagar', 'Harrawala', 'Doiwala', 'Rishikesh', 'Vikasnagar', 'JK Factory']
         && (n.get('schedAt', null) == null || n.schedAt <= request.time.toMillis());
     }
     // Whoever cancels an order is recorded, with the time; nobody can write someone else's name there.
@@ -184,6 +204,7 @@ service cloud.firestore {
     function orderCreateOk(r) {
       let n = request.resource.data;
       return staffR(r) && n.createdBy == myEmail() && consistent(n) && n.get('dispatchedAt', null) == null
+        && n.get('area', '') != ''   // every new order carries its area (3 Dec 2026), for any area
         && schedValid(n) && (r == 'admin' || nowish(n.orderAt));
     }
     match /orders/{orderId} {

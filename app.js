@@ -18,7 +18,16 @@ const MAX_LIVE_DAYS = 30;          // Firestore "in" queries allow up to 30 valu
 const STARTER_DEALERS = ["Dhaam Home Solutions", "CL Traders", "Shree Sai Associate"];
 const PRODUCTS = ["PPC","PPC Black","OPC 43","OPC 53","Super Strong (SS)","Weather Protect (WSP)"];
 // Dispatch depots. Optional when the order is taken; needed to mark it dispatched (the database rules hold the same list).
-const DEPOTS = ["Transport Nagar", "Harrawala", "Doiwala"];
+// Rishikesh and Vikasnagar added 3 Dec 2026.
+const DEPOTS = ["Transport Nagar", "Harrawala", "Doiwala", "Rishikesh", "Vikasnagar"];
+// Dispatch areas (3 Dec 2026). Every order is entered for one area (compulsory, Admins included). Each person sees only the
+// orders of the areas ticked for them under Settings → Team; the Admin sees everything. The exact depot is still picked at
+// dispatch, from the order's area (or JK Factory). Older orders take their area from their depot; an order with neither
+// shows only to the Admin (and to anyone whose areas aren't set yet) under "Pick an area".
+const AREAS = ["TP/Harrawala", "Rishikesh", "Doiwala", "Vikasnagar"];
+const AREA_DEPOTS = { "TP/Harrawala": ["Transport Nagar", "Harrawala"], "Rishikesh": ["Rishikesh"], "Doiwala": ["Doiwala"], "Vikasnagar": ["Vikasnagar"] };
+const depotArea = d => AREAS.find(a => AREA_DEPOTS[a].includes(d)) || "";
+const areaOf = o => !o ? "" : AREAS.includes(o.area) ? o.area : depotArea(o.depot);
 // Factory direct (2 Dec 2026): the dispatch team can send an order straight from the JK factory instead of a depot. Picked
 // like a depot ("JK Factory"). It leaves the depot queue for its own list under Queue, takes nothing from depot stock, and
 // is marked dispatched once the material has reached the site. Its time counts in the average time taken, but not in the
@@ -26,7 +35,9 @@ const DEPOTS = ["Transport Nagar", "Harrawala", "Doiwala"];
 const FACTORY = "JK Factory";
 const DISP_FROM = DEPOTS.concat(FACTORY);
 const isFac = o => !!o && o.depot === FACTORY;
-const depotSelect = (id, val) => `<select id="${id}"><option value="">Select depot</option>${DISP_FROM.map(d => `<option${d === val ? " selected" : ""}${d === FACTORY ? ' value="' + FACTORY + '"' : ""}>${d === FACTORY ? "JK Factory (direct)" : d}</option>`).join("")}</select>`;
+const depotsFor = (area, val) => { const l = area && AREA_DEPOTS[area] ? AREA_DEPOTS[area].concat(FACTORY) : DISP_FROM.slice(); if (val && DISP_FROM.includes(val) && !l.includes(val)) l.unshift(val); return l; };
+const areaSelect = (id, val, ph) => `<select id="${id}" required><option value="">${ph || "Select area"}</option>${AREAS.map(a => `<option${a === val ? " selected" : ""}>${a}</option>`).join("")}</select>`;
+const depotSelect = (id, val, area) => `<select id="${id}"><option value="">Select depot</option>${depotsFor(area, val).map(d => `<option${d === val ? " selected" : ""}${d === FACTORY ? ' value="' + FACTORY + '"' : ""}>${d === FACTORY ? "JK Factory (direct)" : d}</option>`).join("")}</select>`;
 
 let fbApp, auth, fdb;   // Firebase connection, set up further down
 const $ = id => document.getElementById(id);
@@ -64,6 +75,12 @@ const S = {
    switched by hindi.js as it appears; the Brief stays in English. Names people typed and product names stay as
    they are. The choice is kept on each device only: no database reads or writes. */
 const HI = {
+  // dispatch areas (3 Dec 2026)
+  "Dispatch area": "डिस्पैच क्षेत्र", "Dispatch areas": "डिस्पैच क्षेत्र", "Pick an area": "क्षेत्र चुनें", "No area yet": "अभी कोई क्षेत्र नहीं",
+  "All areas": "सभी क्षेत्र", "Not set yet: sees every area": "अभी तय नहीं: सभी क्षेत्र दिखते हैं", "No area: sees no orders": "कोई क्षेत्र नहीं: कोई ऑर्डर नहीं दिखता",
+  "Queue is clear": "कतार खाली है",
+  "These open orders have no dispatch area yet, so only you can see them. Pick one and the order goes to that area's people.": "इन खुले ऑर्डर का अभी कोई डिस्पैच क्षेत्र नहीं है, इसलिए ये सिर्फ़ आपको दिखते हैं। क्षेत्र चुनें, ऑर्डर उस क्षेत्र के लोगों के पास चला जाएगा।",
+  "Each person sees and handles only the orders of the areas ticked for them. The Admin sees every area. Anyone can enter an order for any area; it then shows to that area's people.": "हर व्यक्ति को सिर्फ़ उसके टिक किए क्षेत्रों के ऑर्डर दिखते हैं। एडमिन को सब दिखता है। कोई भी किसी भी क्षेत्र का ऑर्डर डाल सकता है; वह उस क्षेत्र के लोगों को दिखता है।",
   "New Order": "नया ऑर्डर", "Orders": "ऑर्डर", "Summary": "सारांश", "Stock": "स्टॉक", "Settings": "सेटिंग्स",
   "Queue": "कतार", "All orders": "सभी ऑर्डर", "Dealers": "डीलर", "Vehicles": "गाड़ियाँ", "Team & emails": "टीम और ईमेल",
   "Help": "मदद", "Sign out": "साइन आउट",
@@ -126,6 +143,12 @@ const ROLES = ["admin","dispatch","dmo","desk","viewer"];
 // "dmo" = DMO (5 Nov 2026): every right a Supervisor has, including the Supervisor permission switches.
 const ROLE_LABEL = { admin:"Admin", dispatch:"Supervisor", dmo:"DMO", desk:"Dispatch", viewer:"Viewer" };
 function nameOf(email){ if (!email) return ""; const m = S.members.find(x => x.id === email); return (m && m.name) || email; }
+// The areas this person looks after (ticked by the Admin under Settings → Team). The Admin: every area. Not set yet: every
+// area, as before (S.meAreas null), until the Admin ticks them.
+const myAreas = () => S.isAdmin || !Array.isArray(S.meAreas) ? AREAS.slice() : S.meAreas.filter(a => AREAS.includes(a));
+const scoped = () => !S.isAdmin && Array.isArray(S.meAreas);
+// Which orders this person sees: those of their areas. An order with no area: only the Admin and anyone not set up yet.
+const sees = o => { const a = areaOf(o); return a ? myAreas().includes(a) : !scoped(); };
 function banner(text){ const b = $("banner"); if (!text){ b.hidden = true; return; } b.hidden = false; b.textContent = text; }
 
 /* ---------- orders: status, tokens, queue ---------- */
@@ -156,7 +179,8 @@ function known(){
   const ids = new Set(complete.map(o => o.id));
   const extra = S.pending.filter(o => !ids.has(o.id)).map(o => ({ ...norm(o), token:null }));
   const all = complete.concat(extra).sort(byTime);
-  let q = 0; for (const o of all) o.queue = o.status === "Pending" && !isFac(o) ? ++q : null;   // factory orders aren't in the depot line
+  // each area is its own line (3 Dec 2026); factory orders aren't in a depot line
+  const qn = {}; for (const o of all) { const a = areaOf(o); o.queue = o.status === "Pending" && !isFac(o) ? (qn[a] = (qn[a] || 0) + 1) : null; }
   return all;
 }
 
@@ -170,11 +194,17 @@ function aggOf(list){
     if (a.last == null || o.orderAt > a.last) a.last = o.orderAt; }
   return a;
 }
-function daySummary(day, list){
+function partOf(list){
   const groups = {}; for (const o of list) (groups[o.dealer || ""] ||= []).push(o);
   const dg = {}; for (const o of list) (dg[o.depot || ""] ||= []).push(o);
-  return { day, total: aggOf(list), dealers: Object.entries(groups).map(([dealer, l]) => ({ dealer, ...aggOf(l) })),
-    depots: Object.entries(dg).map(([depot, l]) => ({ depot, ...aggOf(l) })),
+  return { total: aggOf(list), dealers: Object.entries(groups).map(([dealer, l]) => ({ dealer, ...aggOf(l) })),
+    depots: Object.entries(dg).map(([depot, l]) => ({ depot, ...aggOf(l) })) };
+}
+function daySummary(day, list){
+  const ag = {}; for (const o of list) (ag[areaOf(o)] ||= []).push(o);
+  return { day, ...partOf(list),
+    // the same totals for each area (3 Dec 2026), so each person's Summary shows only their areas
+    areas: Object.entries(ag).map(([area, l]) => ({ area, ...partOf(l) })),
     // [order time, dispatch time, cancelled (time, or -1 if not known)] for each order: used by the dispatch estimate
     // (Self orders are left out: they go when the customer's own vehicle arrives, which says nothing about the yard's pace)
     // 15 Nov fix: the database can't store a list inside a list, so each order is a small record {q, d, c}. Before this,
@@ -460,6 +490,14 @@ function briefAlerts(){
   if (late.length) A.push({ title: `${late.length} order${late.length > 1 ? "s" : ""} waiting more than ${cfg.pendingHours} working hours`, act: "queue",
     lines: late.slice(0, 8).map(o => `${o.token ? ofDay(o) : fmtDay(o.day)} · ${o.dealer || "–"} · ${o.party || ""} · ${o.bags} bags · waiting ${hm(workMs(o.qAt, now))}`)
       .concat(late.length > 8 ? [`and ${late.length - 8} more`] : []) });
+  // areas (3 Dec 2026): open orders nobody but the Admin can see, and team members whose areas aren't ticked yet
+  const noArea = (S.all || []).filter(o => !areaOf(o) && ["Pending", "On hold", "Scheduled"].includes(o.status));
+  if (noArea.length) A.push({ title: `${noArea.length} open order${noArea.length > 1 ? "s have" : " has"} no dispatch area`, act: "queue",
+    lines: [`Only you can see ${noArea.length > 1 ? "them" : "it"}. Pick the area at the top of the queue; the order then goes to that area's people.`,
+      ...noArea.slice(0, 5).map(o => `${o.token ? ofDay(o) : fmtDay(o.day)} · ${o.dealer || "–"} · ${o.party || ""} · ${o.bags} bags`)] });
+  const unset = S.members.filter(m => m.role !== "admin" && !Array.isArray(m.areas));
+  if (unset.length) A.push({ amber: true, title: `Tick the dispatch areas of ${unset.length} ${unset.length > 1 ? "people" : "person"}`, lines: [
+    `Until you do, they see every area: ${unset.map(m => m.name || m.id).join(", ")}.`, "Settings → Team & emails → Dispatch areas."] });
   if (snap === null) { A.push({ amber: true, title: "Stock figures aren't here yet", lines: ["Press Bring up to date below, or open Stock once. After that Stock keeps them up to date here."] }); return A; }
   if (!snap) return A;
   const ist = new Date(now + 19800000), hour = ist.getUTCHours() + ist.getUTCMinutes() / 60, book = snap.book;
@@ -795,11 +833,12 @@ document.addEventListener("click", async e => {
 function render(){
   const all = known();
   S.all = all;
-  $("qn").textContent = $("qn2").textContent = all.filter(o => o.status === "Pending").length || "";
-  $("hn").textContent = all.filter(o => o.status === "On hold").length || "";
-  $("schn").textContent = all.filter(o => o.status === "Scheduled").length || "";
+  const mine = S.mine = all.filter(sees);   // what this person's screens show (their areas)
+  $("qn").textContent = $("qn2").textContent = mine.filter(o => o.status === "Pending").length || "";
+  $("hn").textContent = mine.filter(o => o.status === "On hold").length || "";
+  $("schn").textContent = mine.filter(o => o.status === "Scheduled").length || "";
   dealerOptions($("o-dealer"), true);
-  renderToday(all); renderQueue(all); renderHold(all); renderSched(all); renderOrders(all); renderSummary(); renderDealers(); renderVehicles(); renderTeam(); renderReport(); renderBrief(); renderProducts(); layoutTabs();
+  renderAreaPick(); renderToday(mine); renderQueue(mine); renderHold(mine); renderSched(mine); renderOrders(mine); renderSummary(); renderDealers(); renderVehicles(); renderTeam(); renderReport(); renderBrief(); renderProducts(); layoutTabs();
 }
 
 /* ---------- New order / today ---------- */
@@ -812,7 +851,7 @@ function renderToday(all){
   $("todayCount").textContent = today.length ? `${today.length} orders · ${pend} pending${held ? ` · ${held} on hold` : ""}${cxl ? ` · ${cxl} cancelled` : ""}` : "";
   $("todayList").innerHTML = today.length ? today.slice().reverse().map(o => `
     <div class="row" data-edit="${esc(o.id)}" style="cursor:pointer">${tok(o)}
-      <div class="main"><b>${esc(o.party)}</b><div class="meta"><span>${fmtTime(o.orderAt)}</span>${o.dealer?`<span>${esc(o.dealer)}</span>`:""}<span>${o.bags} ${T("bags")}</span>${o.createdBy ? `<span>${esc(nameOf(o.createdBy))}</span>` : ""}${o.queue ? `<span class="inl">${ordHTML(o.queue)} ${T("in line")}</span>` : ""}${etaSpan(o)}${o.status === "Cancelled" && o.cancelledBy ? `<span>cancelled by ${esc(nameOf(o.cancelledBy))}</span>` : ""}</div></div>
+      <div class="main"><b>${esc(o.party)}</b><div class="meta"><span>${fmtTime(o.orderAt)}</span>${o.dealer?`<span>${esc(o.dealer)}</span>`:""}<span>${o.bags} ${T("bags")}</span>${myAreas().length > 1 && areaOf(o) ? `<span>${esc(areaOf(o))}</span>` : ""}${o.createdBy ? `<span>${esc(nameOf(o.createdBy))}</span>` : ""}${o.queue ? `<span class="inl">${ordHTML(o.queue)} ${T("in line")}</span>` : ""}${etaSpan(o)}${o.status === "Cancelled" && o.cancelledBy ? `<span>cancelled by ${esc(nameOf(o.cancelledBy))}</span>` : ""}</div></div>
       ${o.status === "Pending" && isFac(o) ? `<span class="pill Factory">${T("Factory")}</span>` : pill(o.status)}</div>`).join("")
     : `<div class="empty"><b>No orders yet today</b>Orders you add appear here, numbered by order time.</div>`;
 }
@@ -860,10 +899,33 @@ function renderQueue(all){
   $("dispNote").hidden = !ld;
   if (ld) $("dispNote").innerHTML = `<span>Dispatched: <b>${esc(ld.party)}</b>${ld.token ? ` (${esc(ofDay(ld))})` : ""}${ld.vehicle ? " · " + esc(ld.vehicle) : ""}</span>${waBtn(ld, "Send update on WhatsApp")}<button class="btn sm" type="button" data-act="dispnote-x" aria-label="Hide this note">Hide</button>`;
   $("queueNote").textContent = S.canWrite ? "" : "You have view-only access.";
-  $("queueList").innerHTML = (pend.length ? pend.map(qCard).join("")
+  const groups = AREAS.filter(a => myAreas().includes(a)).map(a => [a, pend.filter(o => areaOf(o) === a)]);
+  const noArea = pend.filter(o => !areaOf(o)); if (noArea.length) groups.unshift(["", noArea]);
+  const many = groups.length > 1;
+  $("queueList").innerHTML = (pend.length ? groups.filter(([, l]) => l.length || many).map(([a, l]) => (many ? `<h3 class="dayhead areahead">${a ? esc(a) : T("No area yet")} <span class="hint">${l.length ? l.length + " " + t("in line") + " · " + inr(bagsOf(l)) + " " + t("bags") : t("Queue is clear")}</span></h3>` : "")
+      + l.map(qCard).join("")).join("")
     : `<div class="empty"><b>Queue is clear</b>No pending orders. New orders join the end of the line by order time.</div>`)
     + (fac.length ? `<div class="fachead"><h3>${T("Direct from factory")} <span class="n">${fac.length}</span></h3><p class="sub">${T("Not in the depot line and not taken from depot stock. Mark dispatched when the material reaches the site.")}</p></div>` + fac.map(facCard).join("") : "");
 }
+
+// Open orders with no area (entered before areas, or arriving from outside without one): shown only to the Admin (and anyone
+// whose areas aren't set yet), who picks the area; the order then goes to that area's people.
+function renderAreaPick(){
+  const box = $("areaPick"); if (!box) return;
+  const list = (S.mine || []).filter(o => !areaOf(o) && (o.status === "Pending" || o.status === "On hold" || o.status === "Scheduled"));
+  box.hidden = !list.length; if (!list.length) { box.innerHTML = ""; return; }
+  if (box.contains(document.activeElement) && document.activeElement.tagName === "SELECT") return;
+  box.innerHTML = `<div class="panel pickarea"><h3>${T("Pick an area")} <span class="n">${list.length}</span></h3>
+    <p class="sub">${T("These open orders have no dispatch area yet, so only you can see them. Pick one and the order goes to that area's people.")}</p>
+    ${list.sort(byTime).map(o => `<div class="row">${tok(o)}<div class="main"><b>${esc(o.party)}</b><div class="meta">${o.dealer ? `<span>${esc(o.dealer)}</span>` : ""}<span>${o.bags} ${T("bags")}</span><span>${esc(fmtDT(o.orderAt))}</span>${o.location ? `<span>${esc(o.location)}</span>` : ""}${pill(o.status)}</div></div>
+      ${S.canWrite ? areaSelect("pa-" + esc(o.id), "", "Pick area").replace('<select ', `<select data-pickarea="${esc(o.id)}" aria-label="Dispatch area for ${esc(o.party)}" `) : ""}</div>`).join("")}</div>`;
+}
+document.addEventListener("change", e => {
+  const sel = e.target.closest("select[data-pickarea]"); if (!sel || !sel.value) return;
+  const id = sel.dataset.pickarea, o = (S.all || []).find(x => x.id === id); if (!o) return;
+  commit(updateDoc(fsDoc(fdb, "orders", id), { area: sel.value, ...stamp() }), [o.day], "Sent to " + sel.value + ".", id);
+  sel.blur();
+});
 
 /* ---------- On hold: out of the queue; can't be dispatched until released ---------- */
 const PAUSE = '<svg viewBox="0 0 24 24" width="30" height="30" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>';
@@ -974,7 +1036,7 @@ function openDispatch(id){
       ${needV ? `<div class="fld combo"><label for="dp-vehicle">${T("Vehicle no.")} <span class="req">*</span></label><input id="dp-vehicle" data-kind="vehicle" role="combobox" aria-expanded="false" aria-controls="dp-vehicle-list" autocomplete="off" style="text-transform:uppercase" placeholder="e.g. UK07CD2280"><div class="combo-list" id="dp-vehicle-list" role="listbox" hidden></div></div>
       <div class="fld"><label for="dp-driver">${T("Driver")}</label><input id="dp-driver" value="${esc(o.driver)}"></div>
       <div class="fld"><label for="dp-driverPhone">${T("Driver's phone")}</label><input id="dp-driverPhone" inputmode="tel" value="${esc(o.driverPhone)}"></div>` : ""}
-      ${needD ? `<div class="fld"><label for="dp-depot">${T("Dispatch depot")} <span class="req">*</span></label>${depotSelect("dp-depot", "")}</div>` : ""}
+      ${needD ? `<div class="fld"><label for="dp-depot">${T("Dispatch depot")} <span class="req">*</span></label>${depotSelect("dp-depot", "", areaOf(o))}</div>` : ""}
       <div class="fld"><label for="dp-time">${T("Dispatched at")}</label><input type="datetime-local" id="dp-time" value="${toLocalInput(Date.now())}"></div>
       <div class="actions wide fld"><button class="btn go" type="submit">Confirm dispatched</button><button class="btn" type="button" data-act="close">Not now</button></div>
     </form>`;
@@ -1042,7 +1104,7 @@ function renderOrders(all){
     : `${rows.length} orders · ${inr(bags)} bags (≈ ${tonnes(bags)} t)`;
   $("ordersBody").innerHTML = rows.length ? rows.map(o => `<tr class="click" data-edit="${esc(o.id)}">
     <td>${tok(o)}</td><td class="num">${o.queue ? ordHTML(o.queue) : "–"}${etaFor(o) ? `<div class="eta small">~${esc(etaWhen(etaFor(o)))}</div>` : ""}</td><td>${esc(fmtDT(o.orderAt))}</td><td>${esc(nameOf(o.createdBy))}</td><td>${esc(o.dealer)}</td><td class="wrapc">${esc(o.party)}</td><td class="wrapc">${esc(o.location)}</td>
-    <td class="wrapc">${esc(fmtItems(o))}</td><td class="num">${o.bags}</td><td>${plate(o.vehicle)}</td><td>${esc(o.driver)}</td><td>${esc(o.depot || "")}</td><td>${pill(o.status)}${o.status === "Cancelled" && o.cancelledBy ? `<div class="hint nowrap">by ${esc(nameOf(o.cancelledBy))}</div>` : ""}</td>
+    <td class="wrapc">${esc(fmtItems(o))}</td><td class="num">${o.bags}</td><td>${plate(o.vehicle)}</td><td>${esc(o.driver)}</td><td>${esc(o.depot || "")}${!o.depot && areaOf(o) ? `<div class="hint">${esc(areaOf(o))}</div>` : ""}</td><td>${pill(o.status)}${o.status === "Cancelled" && o.cancelledBy ? `<div class="hint nowrap">by ${esc(nameOf(o.cancelledBy))}</div>` : ""}</td>
     <td>${esc(fmtDT(o.executedAt))}</td><td class="num">${hm(o.taken)}</td></tr>`).join("")
     : `<tr><td colspan="15"><div class="empty" style="border:0"><b>No orders match</b>Change the dates or filters${rangeCovered(from, to) ? "" : ", or tap Load these dates"}.</div></td></tr>`;
 }
@@ -1100,14 +1162,20 @@ function renderSummary(){
   const m = $("s-month").value; if (!m) return;
   const [y, mo] = m.split("-").map(Number); const ndays = new Date(y, mo, 0).getDate();
   const total = emptyAgg(), dealers = new Map(), depots = new Map(), rows = [];
+  // someone who looks after some areas only: the day's totals of those areas (days saved before 3 Dec 2026 have no split
+  // until the Admin recalculates the month)
+  let unsplit = 0;
+  const forMe = s => { if (!s || !scoped()) return s; if (!Array.isArray(s.areas)) { if (s.total && s.total.n) unsplit++; return null; }
+    const parts = s.areas.filter(x => myAreas().includes(x.area)); const tot = emptyAgg(); for (const x of parts) addAgg(tot, x.total);
+    return { total: tot, dealers: parts.flatMap(x => x.dealers || []), depots: parts.flatMap(x => x.depots || []) }; };
   for (let d = 1; d <= ndays; d++){
-    const k = m + "-" + pad(d); const s = daySumFor(k);
+    const k = m + "-" + pad(d); const s = forMe(daySumFor(k));
     const a = s ? s.total : emptyAgg(); rows.push([k, a]); addAgg(total, a);
     if (s) for (const r of s.dealers || []) addAgg(dealers.get(r.dealer) || dealers.set(r.dealer, emptyAgg()).get(r.dealer), r);
     if (s) for (const r of s.depots || []) addAgg(depots.get(r.depot) || depots.set(r.depot, emptyAgg()).get(r.depot), r);
   }
   const avg = total.tn ? total.tsum / total.tn : null;
-  const now = S.all || [], pendNow = now.filter(o => o.status === "Pending"), heldNow = now.filter(o => o.status === "On hold");
+  const now = S.mine || [], pendNow = now.filter(o => o.status === "Pending"), heldNow = now.filter(o => o.status === "On hold");
   $("kpis").innerHTML = kpiHTML({ n: total.n, pend: pendNow, held: heldNow, sched: now.filter(o => o.status === "Scheduled"), disp: total.Dispatched, cx: total.Cancelled, cbags: total.cbags || 0,
     bags: total.bags, dbags: Math.max(0, total.bags - total.pbags - (total.hbags || 0)), avg, period: T("this month") });   // received = dispatched + pending (incl. scheduled) + on hold
   renderEtaBox();
@@ -1118,14 +1186,17 @@ function renderSummary(){
   const noD = dealers.get(""); if (noD && noD.n) h += sumRow("Older orders without a dealer", noD, "", true);
   $("dealerBody").innerHTML = h;
   let ph = sumRow("<b>All orders</b>", total, "tot", false);
-  for (const d of DEPOTS){ const a = depots.get(d) || emptyAgg(); ph += sumRow(esc(d), a, a.n ? "" : "dim", false, `data-xl-depot="${esc(d)}"`); }
+  for (const d of DEPOTS.filter(x => myAreas().includes(depotArea(x)) || depots.has(x))){ const a = depots.get(d) || emptyAgg(); ph += sumRow(esc(d), a, a.n ? "" : "dim", false, `data-xl-depot="${esc(d)}"`); }
   { const a = depots.get(FACTORY); if (a && a.n) ph += sumRow(esc(FACTORY) + ' <span class="hint">direct</span>', a, "", false, `data-xl-depot="${esc(FACTORY)}"`); }
   const noDep = depots.get(""); if (noDep && noDep.n) ph += sumRow(`<span class="hint">No depot yet</span>`, noDep, "", false, `data-xl-depot="-"`);
   $("depotBody").innerHTML = ph;
   let dh = sumRow("<b>Month total</b>", total, "tot", false);
   for (const [k, a] of rows) dh += sumRow(fmtDay(k), a, a.n?"":"dim", false, `data-xl-day="${k}"`);
   $("dayBody").innerHTML = dh;
-  $("sumNote").textContent = S.sumAt[m] ? `Today and days with pending orders update live. Other days' totals were loaded at ${fmtTime(S.sumAt[m])}.` : "Loading totals…";
+  const anyOld = S.isAdmin && [...S.sums.entries()].some(([k, x]) => k.startsWith(m) && x && x.total && x.total.n && !Array.isArray(x.areas));
+  $("sumNote").textContent = (S.sumAt[m] ? `Today and days with pending orders update live. Other days' totals were loaded at ${fmtTime(S.sumAt[m])}.` : "Loading totals…")
+    + (unsplit ? ` ${unsplit} earlier day${unsplit > 1 ? "s aren't" : " isn't"} split by area yet, so ${unsplit > 1 ? "they're" : "it's"} left out here; the Admin can tap Recalculate month.` : "")
+    + (anyOld ? " Some days of this month were saved before areas: tap Recalculate month once so everyone's Summary shows them by area." : "");
   $("sumRecalc").hidden = !S.isAdmin; $("sumMaster").hidden = !S.isAdmin; $("sumRefresh").hidden = !S.canRefresh;
 }
 async function recalcMonth(){
@@ -1190,6 +1261,7 @@ async function exportOrders({ from, to, dealer, depot, fname, title }){
     let list = await fetchOrders(from, to);
     if (dealer) list = list.filter(o => (o.dealer || "") === dealer);
     if (depot) list = list.filter(o => (o.depot || "-") === depot);
+    list = list.filter(sees);   // only this person's areas
     saveWorkbook(fname, list.map(excelRow), summaryAoa(title, from, to, list));
     return list.length;
   } catch(e){ toast(failMsg(e)); return null; }
@@ -1446,7 +1518,8 @@ function openEdit(id){
       ${o.status!=="Dispatched" ? `<div class="fld"><label for="e-mark">${T("Mark as")}</label><select id="e-mark"><option value="">${o.hold ? "On hold" : o.status === "Scheduled" ? "Scheduled for " + esc(fmtDay(o.day)) : "Pending (in queue)"}</option><option ${o.mark==="Cancelled"?"selected":""}>Cancelled</option></select></div>` : ""}
       ${fixTime ? `<div class="fld"><label for="e-exec">${T("Dispatched at")}</label><input type="datetime-local" id="e-exec" value="${toLocalInput(o.executedAt)}"></div>` : ""}
       ${o.status==="Dispatched" && !fixTime ? `<div class="fld"><label>${T("Dispatched at")}</label><div class="ro">${esc(fmtDT(o.executedAt))}</div></div>` : ""}
-      <div class="fld h"><label for="e-depot">${T("Dispatch depot")}</label>${depotSelect("e-depot", o.depot)}</div>
+      <div class="fld"><label for="e-area">${T("Dispatch area")} <span class="req">*</span></label>${areaSelect("e-area", areaOf(o))}</div>
+      <div class="fld h"><label for="e-depot">${T("Dispatch depot")}</label>${depotSelect("e-depot", o.depot, areaOf(o))}</div>
       <div class="fld h combo"><label for="e-vehicle">${T("Vehicle no.")}</label><input id="e-vehicle" data-kind="vehicle" role="combobox" aria-expanded="false" aria-controls="e-vehicle-list" autocomplete="off" value="${esc(o.vehicle)}" style="text-transform:uppercase"><div class="combo-list" id="e-vehicle-list" role="listbox" hidden></div></div>
       <div class="fld h"><label for="e-driver">${T("Driver")}</label><input id="e-driver" value="${esc(o.driver)}"></div>
 <div class="fld h"><label for="e-driverPhone">${T("Driver's phone")}</label><input id="e-driverPhone" inputmode="tel" value="${esc(o.driverPhone)}"></div>
@@ -1462,12 +1535,13 @@ function openEdit(id){
   if (block) for (const el of $("editForm").querySelectorAll("input,select,textarea,.items button")) { if (el.id !== "e-exec") el.disabled = true; }
   else if (!S.canBackdate) $("e-orderAt").disabled = true;
 }
-function closeSheet(){ $("sheet").hidden = true; }
+function closeSheet(){ $("sheet").hidden = true; S.moveArm = null; }
 
 function readForm(p){
   const v = id => $(p+id).value.trim();
   return { orderAt: fromLocalInput($(p+"orderAt").value), dealer: $(p+"dealer").value, party: v("party"), phone: v("phone"), location: v("location"),
-    items: readItems(p), vehicle: isSelf(v("vehicle")) ? SELF : v("vehicle").toUpperCase(), driver: v("driver"), driverPhone: $(p+"driverPhone") ? v("driverPhone") : "", depot: $(p+"depot") ? $(p+"depot").value : "", remarks: v("remarks") };
+    items: readItems(p), vehicle: isSelf(v("vehicle")) ? SELF : v("vehicle").toUpperCase(), driver: v("driver"), driverPhone: $(p+"driverPhone") ? v("driverPhone") : "", depot: $(p+"depot") ? $(p+"depot").value : "", remarks: v("remarks"),
+    area: $(p+"area") ? $(p+"area").value : "" };
 }
 function validate(d, keepDealer){
   d.dealer = (d.dealer || "").trim();
@@ -1476,6 +1550,8 @@ function validate(d, keepDealer){
   if (m) d.dealer = m; else if (!keepDealer || d.dealer !== keepDealer) return "Pick a dealer from the list. The Admin or a Supervisor adds new dealers under Settings → Dealers.";
   if (isNaN(d.orderAt)) return "Enter the order date and time.";
   if (d.depot && !DISP_FROM.includes(d.depot)) return "Pick a depot from the list.";
+  if (!AREAS.includes(d.area)) return "Pick the dispatch area: TP/Harrawala, Rishikesh, Doiwala or Vikasnagar.";
+  if (d.depot && d.depot !== FACTORY && depotArea(d.depot) !== d.area) return d.depot + " isn't in the " + d.area + " area. Pick one of its depots, or change the area.";
   if (!d.party) return "Enter the party / customer name.";
   const first = d.items[0] || {};
   if (!first.product || !(first.bags > 0)) return "Select the first product and enter its bags (a whole number above 0).";
@@ -1524,7 +1600,7 @@ function showView(v){
 // Pending and On hold cover all dates and need no extra reads (open orders are always loaded);
 // the month cards load that month's orders if they aren't on screen yet (same as tapping Load these dates).
 function openOrdersList(kind, keep){
-  const all = S.all || [], m = $("s-month").value, dl = keep ? $("o-dealer").value : "*";
+  const all = S.mine || [], m = $("s-month").value, dl = keep ? $("o-dealer").value : "*";
   let st = "", from = $("o-from").value, to = $("o-to").value;
   if (kind === "pending" || kind === "hold" || kind === "sched") {
     st = { pending: "Pending", hold: "On hold", sched: "Scheduled" }[kind];
@@ -1661,6 +1737,20 @@ function findDup(d){
 }
 function clearDup(){ if (!S.dupOk) return; S.dupOk = null; $("saveBtn").textContent = "Add order"; $("formHint").textContent = ""; }
 $("orderForm").addEventListener("input", clearDup);
+// the depot list follows the area picked (its depots and JK Factory)
+function fillDepots(areaId, depotId){
+  const a = $(areaId), d = $(depotId); if (!a || !d) return;
+  const keep = d.value, list = depotsFor(a.value, "");
+  d.innerHTML = `<option value="">Select depot</option>` + list.map(x => `<option value="${esc(x)}">${x === FACTORY ? "JK Factory (direct)" : esc(x)}</option>`).join("");
+  d.value = list.includes(keep) ? keep : "";
+}
+// someone who looks after a single area gets it picked for them (they can still choose another)
+function defaultArea(force){
+  const a = $("f-area"); if (!a || (a.value && !force)) return;
+  const mine = myAreas(); a.value = scoped() && mine.length === 1 ? mine[0] : ""; fillDepots("f-area", "f-depot");
+}
+$("f-area").addEventListener("change", () => fillDepots("f-area", "f-depot"));
+document.addEventListener("change", e => { if (e.target.id === "e-area") fillDepots("e-area", "e-depot"); });
 $("orderForm").addEventListener("change", clearDup);
 
 $("orderForm").addEventListener("submit", e => {
@@ -1683,9 +1773,11 @@ $("orderForm").addEventListener("submit", e => {
   const later = deliver > oDay && deliver > S.today, day = later ? deliver : oDay;   // only a date after today makes an advance order
   const data = { ...d, day, mark: "", open: true, dispatchedAt: null, dispatchedBy: null, createdAt: Date.now(), createdBy: S.me || null };
   if (later) data.schedAt = Date.parse(deliver + "T00:00:00");
-  commit(setDoc(ref, data), [day], later ? "Advance order for " + longDay(deliver) + ". It waits under Orders → Scheduled." : "");
+  const away = !myAreas().includes(d.area) ? " It goes to the " + d.area + " team and won't show on your screens." : "";
+  commit(setDoc(ref, data), [day], (later ? "Advance order for " + longDay(deliver) + ". It waits under Orders → Scheduled." : away ? "Order saved for " + d.area + "." : "") + away);
   $("formHint").textContent = "";
   for (const k of ["dealer","party","phone","location","vehicle","driver","driverPhone","depot","remarks"]) $("f-"+k).value = "";
+  defaultArea(true);
   $("f-items").innerHTML = itemsInner("f-", []); itemsTotal($("f-items"));
   $("f-orderAt").value = toLocalInput(Date.now()); $("f-deliver").value = S.today;
   S.lastId = ref.id; showTicket();
@@ -1817,6 +1909,12 @@ document.addEventListener("submit", async e => {
     }
     const d = readForm("e-"); if (!S.canBackdate) d.orderAt = orig.orderAt;
     const err = validate(d, orig.dealer); if (err) return toast(err);
+    if (d.area !== areaOf(orig) && !myAreas().includes(d.area) && S.moveArm !== id + "|" + d.area) {
+      S.moveArm = id + "|" + d.area;
+      const b = $("editForm").querySelector('button[type="submit"]'); if (b) b.textContent = "Move to " + d.area;
+      return toast("This order moves to " + d.area + " and leaves your screen. Tap \"Move to " + d.area + "\" to confirm.");
+    }
+    S.moveArm = null;
     const upd = { ...d, day: orig.schedAt != null ? orig.day : dayKey(d.orderAt), ...stamp() };   // an advance order keeps its delivery day
     if ($("e-mark")) upd.mark = $("e-mark").value;
     if (upd.mark === "Cancelled" && orig.hold) upd.hold = false;   // a cancelled order doesn't stay on hold
@@ -1830,7 +1928,7 @@ document.addEventListener("submit", async e => {
     if (at != null && orig.depot && !d.depot) return toast("A dispatched order needs its dispatch depot.");
     if (at != null && hasPhone(orig) && !hasPhone(d)) return toast("A dispatched order needs the customer's phone number.");
     upd.open = mark !== "Cancelled" && at == null;
-    commit(orderWrite(id, orig, upd), [orig.day, upd.day], "Order updated", id); closeSheet();
+    commit(orderWrite(id, orig, upd), [orig.day, upd.day], d.area !== areaOf(orig) ? "Order moved to " + d.area : "Order updated", id); closeSheet();
   }
   if (e.target.id === "reschedForm") {
     e.preventDefault();
@@ -1962,13 +2060,13 @@ document.addEventListener("keydown", e => {
   }
   if (e.key === "Escape" && !$("sheet").hidden) closeSheet();
 });
-for (const id of ["o-from","o-to","o-dealer","o-depot","o-status","o-q"]) $(id).addEventListener("input", () => renderOrders(S.all||[]));
+for (const id of ["o-from","o-to","o-dealer","o-depot","o-status","o-q"]) $(id).addEventListener("input", () => renderOrders(S.mine||[]));
 $("s-month").addEventListener("input", () => { renderSummary(); loadSums($("s-month").value); });
 $("sumRefresh").addEventListener("click", () => loadSums($("s-month").value, true));
 $("sumRecalc").addEventListener("click", recalcMonth);
 
 $("exportBtn").addEventListener("click", async () => {
-  const rows = filtered(S.all||[]);
+  const rows = filtered(S.mine||[]);
   if (!rows.length) return toast("No orders in this view to download.");
   const from = $("o-from").value || "start", to = $("o-to").value || "today";
   try { saveWorkbook(`DHS_Orders_${from}_to_${to}.xlsx`, rows.slice().sort(byTime).map(excelRow), null); }
@@ -1989,19 +2087,33 @@ function renderTeam(){
   const list = S.members.slice().sort((a, b) => (order(a.role) - order(b.role)) || a.id.localeCompare(b.id));
   const dev = m => m.device === ADMIN_SIGNOUT ? `<span class="hint">${ADMIN_SIGNOUT}</span>`
     : m.sessAt ? `${esc(m.device || "")}<div class="hint">since ${esc(fmtDT(m.sessAt))}</div>` : '<span class="hint">Not signed in yet</span>';
+  // areas (3 Dec 2026): ticks per person; the Admin always sees every area; not set yet = every area until ticked
+  const areaCell = m => m.role === "admin" ? `<span class="hint">${T("All areas")}</span>`
+    : `<div class="areaticks">${AREAS.map(a => `<label><input type="checkbox" data-areas="${esc(m.id)}" value="${esc(a)}" ${!Array.isArray(m.areas) || m.areas.includes(a) ? "checked" : ""}> ${esc(a)}</label>`).join("")}</div>`
+      + (!Array.isArray(m.areas) ? `<div class="hint warn">${T("Not set yet: sees every area")}</div>` : !m.areas.length ? `<div class="hint warn">${T("No area: sees no orders")}</div>` : "");
   const rows = list.map(m => `<tr><td><b>${esc(m.name || "")}</b></td><td>${esc(m.id)}</td>
     <td><select data-role="${esc(m.id)}" aria-label="Role for ${esc(m.id)}" ${m.id === S.me ? "disabled" : ""}>${ROLES.map(r => `<option value="${r}" ${r === m.role ? "selected" : ""}>${ROLE_LABEL[r]}</option>`).join("")}</select></td>
+    <td>${areaCell(m)}</td>
     <td>${dev(m)}</td>
     <td>${m.id === S.me ? '<span class="hint">You</span>' : `<div class="actions">${m.sessAt && m.device !== ADMIN_SIGNOUT ? `<button class="btn sm" data-act="mem-out" data-id="${esc(m.id)}">Sign out device</button>` : ""}<button class="btn sm danger" data-act="mem-del" data-id="${esc(m.id)}">Remove</button></div>`}</td></tr>`).join("");
   box.innerHTML = `<div style="display:grid;gap:14px">
-    <div class="tscroll"><table><thead><tr><th>${T("Name")}</th><th>${T("Email (login ID)")}</th><th>${T("Role")}</th><th>${T("Device")}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="tscroll"><table><thead><tr><th>${T("Name")}</th><th>${T("Email (login ID)")}</th><th>${T("Role")}</th><th>${T("Dispatch areas")}</th><th>${T("Device")}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="hint">${T("Each person sees and handles only the orders of the areas ticked for them. The Admin sees every area. Anyone can enter an order for any area; it then shows to that area's people.")}</p>
     <form class="grid" id="memberForm" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))">
       <div class="fld"><label for="m-name">${T("Name")}</label><input id="m-name" placeholder="e.g. Ramesh (office)"></div>
       <div class="fld"><label for="m-email">${T("Email")} <span class="req">*</span></label><input id="m-email" type="email" required placeholder="name@gmail.com"></div>
       <div class="fld"><label for="m-role">${T("Role")}</label><select id="m-role">${ROLES.map(r => `<option value="${r}" ${r === "desk" ? "selected" : ""}>${ROLE_LABEL[r]}</option>`).join("")}</select></div>
+      <div class="fld"><span class="lbl">${T("Dispatch areas")}</span><div class="areaticks" id="m-areas">${AREAS.map(a => `<label><input type="checkbox" value="${esc(a)}"> ${esc(a)}</label>`).join("")}</div></div>
       <div class="fld" style="align-self:end"><button class="btn primary" type="submit">Add person</button></div>
     </form></div>`;
 }
+document.addEventListener("change", async e => {
+  const box = e.target.closest("input[data-areas]"); if (!box) return;
+  const id = box.dataset.areas, areas = [...document.querySelectorAll(`input[data-areas="${CSS.escape(id)}"]:checked`)].map(x => x.value);
+  try { await updateDoc(fsDoc(fdb, "members", id), { areas }); toast(nameOf(id) + ": " + (areas.length ? areas.join(", ") : "no area")); }
+  catch(ex){ toast(failMsg(ex)); }
+  box.blur();
+});
 document.addEventListener("change", async e => {
   const sel = e.target.closest("select[data-role]"); if (!sel) return;
   try { await updateDoc(fsDoc(fdb, "members", sel.dataset.role), { role: sel.value }); toast("Role changed to " + ROLE_LABEL[sel.value]); }
@@ -2014,7 +2126,9 @@ document.addEventListener("submit", async e => {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return toast("Enter a valid email address.");
   if (S.members.some(m => m.id === email)) return toast("That email is already on the team.");
   try {
-    await setDoc(fsDoc(fdb, "members", email), { name: $("m-name").value.trim(), role: $("m-role").value, addedBy: S.me, addedAt: Date.now() });
+    const areas = [...document.querySelectorAll("#m-areas input:checked")].map(x => x.value);
+    if ($("m-role").value !== "admin" && !areas.length) return toast("Tick the areas this person looks after.");
+    await setDoc(fsDoc(fdb, "members", email), { name: $("m-name").value.trim(), role: $("m-role").value, ...($("m-role").value !== "admin" ? { areas } : {}), addedBy: S.me, addedAt: Date.now() });
     document.activeElement && document.activeElement.blur();
     toast("Added " + email + ". They can sign in now.");
   } catch(ex){ toast(failMsg(ex)); }
@@ -2055,7 +2169,7 @@ showView(S.navSaved && S.navSaved.view !== "stock" ? S.navSaved.view : "new");
 render();
 S.afterSix = Date.now() >= midnight(Date.now()) + SCHED_START;
 setInterval(() => {
-  if (onPage("orders", "queue") && !S.confirmId) renderQueue(S.all||[]);
+  if (onPage("orders", "queue") && !S.confirmId) renderQueue(S.mine||[]);
   if ($("f-orderAt").disabled) $("f-orderAt").value = toLocalInput(Date.now());
   const t = dayKey(Date.now());
   if (t !== S.today && S.me) { S.today = t; if ($("f-deliver").value < t) $("f-deliver").value = t; $("f-deliver").min = t; updateLiveDays(true); render(); loadEta(); }   // past midnight: today's list starts fresh
@@ -2239,6 +2353,7 @@ async function boot(u){
   }
   S.myAt = at;
   S.role = m.data().role; S.myName = m.data().name || u.displayName || email;
+  S.meAreas = Array.isArray(md.areas) ? md.areas : null;
   S.isAdmin = S.role === "admin"; S.isSup = S.role === "dispatch" || S.role === "dmo"; S.isDmo = S.role === "dmo"; S.isDesk = S.role === "desk"; S.isViewer = S.role === "viewer";
   S.canWrite = !S.isViewer;                 // add, change and cancel orders (with the limits in changeBlock), WhatsApp
   applyRights();
@@ -2253,6 +2368,7 @@ async function boot(u){
   document.querySelector('.segb[data-sub="vehicles"]').hidden = S.isViewer;
   if (S.isViewer && onPage("settings", "vehicles")) showSub("settings", "dealers");
   $("f-orderAt").disabled = !S.canBackdate; $("f-orderAt-hint").hidden = S.canBackdate; $("f-orderAt").value = toLocalInput(Date.now());
+  defaultArea(true);
   $("saveBtn").disabled = !S.canWrite; $("formHint").textContent = S.canWrite ? "" : "You have view-only access.";
   if (!S.isAdmin && onPage("settings", "team")) showSub("settings", "dealers");
   if (S.isAdmin && S.view === "settings" && S.navSaved && S.navSaved.sub && S.navSaved.sub.settings === "team") showSub("settings", "team");
@@ -2274,7 +2390,8 @@ function listen(email){
   }, onErr));
   if (!S.isViewer) unsubs.push(onSnapshot(fsDoc(fdb, "config", "vehicles"), s => { S.vehicles = s.exists() && Array.isArray(s.data().list) ? s.data().list : []; render(); }, onErr));
   else S.vehicles = [];
-  unsubs.push(onSnapshot(fsCollection(fdb, "members"), s => { S.members = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, onErr));
+  unsubs.push(onSnapshot(fsCollection(fdb, "members"), s => { S.members = s.docs.map(d => ({ id: d.id, ...d.data() }));
+    const me = S.members.find(x => x.id === S.me); if (me) S.meAreas = Array.isArray(me.areas) ? me.areas : null; defaultArea(); render(); }, onErr));
   // signed in on another device later (or signed out by the Admin)? Then this device signs out.
   unsubs.push(onSnapshot(fsDoc(fdb, "members", email), s => { const d = s.exists() ? s.data() : null; if (d && (d.sess || 0) > S.myAt) kickOut(d, false); }, () => {}));
   unsubs.push(onSnapshot(fsDoc(fdb, "config", "dealers"), async s => {
@@ -2382,7 +2499,7 @@ document.addEventListener("change", async e => {
 /* ---------- Refresh (next to "Live") ----------
    Loads the newer version if one has been uploaded since this page opened; otherwise reconnects every live list
    and reloads the Summary totals, without reloading the page. Change APP_VERSION with every upload. */
-const APP_VERSION = "2026-12-02e";
+const APP_VERSION = "2026-12-03";
 async function refreshNow(){
   const b = $("refreshBtn"); if (!b || b.disabled || !S.me) return;
   b.disabled = true; b.classList.add("spin");
