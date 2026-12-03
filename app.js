@@ -78,7 +78,7 @@ const HI = {
   // dispatch areas (3 Dec 2026)
   "Dispatch area": "डिस्पैच क्षेत्र", "Dispatch areas": "डिस्पैच क्षेत्र", "Pick an area": "क्षेत्र चुनें", "No area yet": "अभी कोई क्षेत्र नहीं",
   "All areas": "सभी क्षेत्र", "Not set yet: sees every area": "अभी तय नहीं: सभी क्षेत्र दिखते हैं", "No area: sees no orders": "कोई क्षेत्र नहीं: कोई ऑर्डर नहीं दिखता",
-  "Queue is clear": "कतार खाली है",
+  "Queue is clear": "कतार खाली है", "Nothing on hold": "कुछ भी होल्ड पर नहीं", "No advance orders": "कोई एडवांस ऑर्डर नहीं", "on hold": "होल्ड पर", "scheduled": "शेड्यूल",
   "These open orders have no dispatch area yet, so only you can see them. Pick one and the order goes to that area's people.": "इन खुले ऑर्डर का अभी कोई डिस्पैच क्षेत्र नहीं है, इसलिए ये सिर्फ़ आपको दिखते हैं। क्षेत्र चुनें, ऑर्डर उस क्षेत्र के लोगों के पास चला जाएगा।",
   "Each person sees and handles only the orders of the areas ticked for them. The Admin sees every area. Anyone can enter an order for any area; it then shows to that area's people.": "हर व्यक्ति को सिर्फ़ उसके टिक किए क्षेत्रों के ऑर्डर दिखते हैं। एडमिन को सब दिखता है। कोई भी किसी भी क्षेत्र का ऑर्डर डाल सकता है; वह उस क्षेत्र के लोगों को दिखता है।",
   "New Order": "नया ऑर्डर", "Orders": "ऑर्डर", "Summary": "सारांश", "Stock": "स्टॉक", "Settings": "सेटिंग्स",
@@ -899,11 +899,7 @@ function renderQueue(all){
   $("dispNote").hidden = !ld;
   if (ld) $("dispNote").innerHTML = `<span>Dispatched: <b>${esc(ld.party)}</b>${ld.token ? ` (${esc(ofDay(ld))})` : ""}${ld.vehicle ? " · " + esc(ld.vehicle) : ""}</span>${waBtn(ld, "Send update on WhatsApp")}<button class="btn sm" type="button" data-act="dispnote-x" aria-label="Hide this note">Hide</button>`;
   $("queueNote").textContent = S.canWrite ? "" : "You have view-only access.";
-  const groups = AREAS.filter(a => myAreas().includes(a)).map(a => [a, pend.filter(o => areaOf(o) === a)]);
-  const noArea = pend.filter(o => !areaOf(o)); if (noArea.length) groups.unshift(["", noArea]);
-  const many = groups.length > 1;
-  $("queueList").innerHTML = (pend.length ? groups.filter(([, l]) => l.length || many).map(([a, l]) => (many ? `<h3 class="dayhead areahead">${a ? esc(a) : T("No area yet")} <span class="hint">${l.length ? l.length + " " + t("in line") + " · " + inr(bagsOf(l)) + " " + t("bags") : t("Queue is clear")}</span></h3>` : "")
-      + l.map(qCard).join("")).join("")
+  $("queueList").innerHTML = (pend.length ? byArea(pend, "in line", "Queue is clear", l => l.map(qCard).join(""))
     : `<div class="empty"><b>Queue is clear</b>No pending orders. New orders join the end of the line by order time.</div>`)
     + (fac.length ? `<div class="fachead"><h3>${T("Direct from factory")} <span class="n">${fac.length}</span></h3><p class="sub">${T("Not in the depot line and not taken from depot stock. Mark dispatched when the material reaches the site.")}</p></div>` + fac.map(facCard).join("") : "");
 }
@@ -942,9 +938,18 @@ function hCard(o){
         ${cxlBtn(o)}</div>
     </div></div>`;
 }
+// Queue, On hold and Scheduled (3 Dec 2026): one headed section per area for anyone who looks after more than one area
+// (the Admin sees all four); a single-area person just sees their list. `draw` turns one area's orders into cards.
+function byArea(list, word, emptyWord, draw){
+  const groups = AREAS.filter(a => myAreas().includes(a)).map(a => [a, list.filter(o => areaOf(o) === a)]);
+  const noArea = list.filter(o => !areaOf(o)); if (noArea.length) groups.unshift(["", noArea]);
+  const many = groups.length > 1;
+  return groups.filter(([, l]) => l.length || many).map(([a, l]) => (many ? `<h3 class="dayhead areahead">${a ? esc(a) : T("No area yet")} <span class="hint">${l.length ? l.length + " " + t(word) + " · " + inr(bagsOf(l)) + " " + t("bags") : t(emptyWord)}</span></h3>` : "")
+    + (l.length ? draw(l) : "")).join("");
+}
 function renderHold(all){
   const held = all.filter(o => o.status === "On hold");
-  $("holdList").innerHTML = held.length ? held.map(hCard).join("")
+  $("holdList").innerHTML = held.length ? byArea(held, "on hold", "Nothing on hold", l => l.map(hCard).join(""))
     : `<div class="empty"><b>Nothing on hold</b>Orders put on hold wait here. They can't be marked dispatched until they're released back to the queue.</div>`;
 }
 /* ---------- Scheduled (advance orders for a later day) ---------- */
@@ -962,9 +967,11 @@ function sCard(o){
     </div></div>`;
 }
 function renderSched(all){
-  const list = all.filter(o => o.status === "Scheduled").sort(byTime), by = new Map();
-  for (const o of list) (by.get(o.day) || by.set(o.day, []).get(o.day)).push(o);
-  $("schedList").innerHTML = list.length ? [...by.entries()].map(([k, l]) => `<h3 class="dayhead">${relDay(k) ? relDay(k) + " · " : ""}${esc(longDay(k))} <span class="hint">${l.length} order${l.length > 1 ? "s" : ""} · ${inr(bagsOf(l))} bags</span></h3>${l.map(sCard).join("")}`).join("")
+  const list = all.filter(o => o.status === "Scheduled").sort(byTime);
+  // within each area, by day as before
+  const byDay = l => { const by = new Map(); for (const o of l) (by.get(o.day) || by.set(o.day, []).get(o.day)).push(o);
+    return [...by.entries()].map(([k, d]) => `<h3 class="dayhead">${relDay(k) ? relDay(k) + " · " : ""}${esc(longDay(k))} <span class="hint">${d.length} order${d.length > 1 ? "s" : ""} · ${inr(bagsOf(d))} bags</span></h3>${d.map(sCard).join("")}`).join(""); };
+  $("schedList").innerHTML = list.length ? byArea(list, "scheduled", "No advance orders", byDay)
     : `<div class="empty"><b>No advance orders</b>Orders booked for a later day wait here, then join the queue by themselves on their day.</div>`;
 }
 function openResched(id){
@@ -2499,7 +2506,7 @@ document.addEventListener("change", async e => {
 /* ---------- Refresh (next to "Live") ----------
    Loads the newer version if one has been uploaded since this page opened; otherwise reconnects every live list
    and reloads the Summary totals, without reloading the page. Change APP_VERSION with every upload. */
-const APP_VERSION = "2026-12-03";
+const APP_VERSION = "2026-12-03b";
 async function refreshNow(){
   const b = $("refreshBtn"); if (!b || b.disabled || !S.me) return;
   b.disabled = true; b.classList.add("spin");
