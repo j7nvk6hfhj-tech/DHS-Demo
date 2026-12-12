@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script>/* Theme (12 Dec 2026): dark by default; light if chosen under Settings → Display (kept on this device) */
+try{var dt=localStorage.getItem("dhs.theme")==="light"?"light":"dark";}catch(e){var dt="dark";}document.documentElement.setAttribute("data-theme",dt);</script>
 <title>Help guide · DHS Logistics - Orders Dashboard (Alpha)</title>
 <link rel="icon" type="image/svg+xml" href="icons/logo.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -154,7 +156,7 @@ kbd,.ui{font:600 14px var(--f-body);background:var(--surface-2);border:1px solid
         <tr><td class="tabname"><b>Orders → On hold</b><br><span lang="hi">ऑर्डर → होल्ड पर</span></td><td>Orders put on hold: out of the queue until someone releases them.</td></tr>
         <tr><td class="tabname"><b>Orders → All orders</b><br><span lang="hi">ऑर्डर → सभी ऑर्डर</span></td><td>Every order: search, pick dates, download Excel.</td></tr>
         <tr><td class="tabname"><b>Summary</b><br><span lang="hi">सारांश</span></td><td>Month totals by dealer and by day, and Excel downloads.</td></tr>
-        <tr><td class="tabname"><b>Settings</b><br><span lang="hi">सेटिंग्स</span></td><td><b>Dealers</b> (<span lang="hi">डीलर</span>), <b>Vehicles</b> (<span lang="hi">गाड़ियाँ</span>) and, for the Admin, <b>Team &amp; emails</b> (<span lang="hi">टीम और ईमेल</span>).</td></tr>
+        <tr><td class="tabname"><b>Settings</b><br><span lang="hi">सेटिंग्स</span></td><td><b>Dealers</b> (<span lang="hi">डीलर</span>), <b>Vehicles</b> (<span lang="hi">गाड़ियाँ</span>) and, for the Admin, <b>Team &amp; emails</b> (<span lang="hi">टीम और ईमेल</span>). <b>Display</b> (<span lang="hi">डिस्प्ले</span>): dark (the default) or light, for this device.</td></tr>
       </tbody>
     </table></div>
     <h3>At the top</h3>
@@ -177,6 +179,7 @@ kbd,.ui{font:600 14px var(--f-body);background:var(--surface-2);border:1px solid
       <li><b>Party / customer:</b> who the cement is for. Any name.</li>
       <li><b>Phone</b> and <b>Delivery location</b> sit right under the party. The phone number can be added later, but it is <b>needed before the order can be dispatched</b>; the location helps the driver.</li>
       <li><b>Products &amp; bags:</b> pick the product and type the number of 50 kg bags. For a mixed order, tap <span class="ui">+ Add product</span> (up to 5). The total shows underneath.</li>
+      <li><b>Repeat parties:</b> pick the dealer and start typing the party; that dealer's past parties are suggested. For a party that has ordered before, the <b>phone and delivery location fill in by themselves</b> from its last order (spaces, dots, capitals and "M/S" don't matter), with a note saying which order. Change them if they're different: the new number is remembered for next time. If the name has had other numbers, they're shown to tap. A number you typed yourself is never replaced.</li>
       <li><b>Dispatch area</b> (TP/Harrawala, Rishikesh, Doiwala or Vikasnagar) is <b>needed for every order</b>: the area the cement goes out from. You can pick any area; the order then shows to the people of that area. If you look after one area only, it's picked for you. See <a href="#areas" data-go="areas">Dispatch areas</a>.</li>
       <li><b>Dispatch depot</b> (the depots of the area you picked, or JK Factory), <b>Vehicle no.</b> and <b>Driver</b> are optional now; add them later with Edit. Typing a vehicle number shows your saved trucks; the list always ends with <b>Self</b>, for a customer who sends their own vehicle. The depot and the vehicle number are needed before the order can be dispatched.</li>
       <li>Tap <span class="ui">Add order</span>. A ticket shows the <b>order of the day</b> (for example <b>3rd</b>) and, right next to it, its place <b>in line</b> for dispatch (for example <b>4th</b>, with "3 orders ahead of it"). Tell the customer both. The form clears for the next order.</li>

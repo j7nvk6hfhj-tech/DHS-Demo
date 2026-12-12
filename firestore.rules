@@ -200,6 +200,16 @@ service cloud.firestore {
       allow write: if configWriteOk(docId, roleNow());
     }
 
+    // Party phone book (12 Dec 2026): one record per dealer with each party's last phone and delivery location, so the
+    // order form can fill them in for repeat parties. Staff who take orders keep it up to date; only the Admin deletes.
+    match /partybook/{dealerKey} {
+      allow read: if isMember();
+      allow create, update: if staffR(roleNow())
+        && request.resource.data.keys().hasOnly(['dealer', 'parties', 'updatedAt'])
+        && request.resource.data.dealer is string && request.resource.data.parties is map;
+      allow delete: if isAdmin();
+    }
+
     // Orders
     function orderCreateOk(r) {
       let n = request.resource.data;

@@ -78,7 +78,10 @@ const HI = {
   // dispatch areas (3 Dec 2026)
   "Dispatch area": "डिस्पैच क्षेत्र", "Dispatch areas": "डिस्पैच क्षेत्र", "Pick an area": "क्षेत्र चुनें", "No area yet": "अभी कोई क्षेत्र नहीं",
   "All areas": "सभी क्षेत्र", "Not set yet: sees every area": "अभी तय नहीं: सभी क्षेत्र दिखते हैं", "No area: sees no orders": "कोई क्षेत्र नहीं: कोई ऑर्डर नहीं दिखता",
-  "Queue is clear": "कतार खाली है", "Nothing on hold": "कुछ भी होल्ड पर नहीं", "No advance orders": "कोई एडवांस ऑर्डर नहीं", "on hold": "होल्ड पर", "scheduled": "शेड्यूल",
+  "Queue is clear": "कतार खाली है", "Display": "डिस्प्ले", "Dark": "डार्क", "Light": "लाइट", "Light mode on": "लाइट मोड चालू", "How the dashboard looks on this device. Each phone or computer keeps its own choice.": "इस डिवाइस पर डैशबोर्ड कैसा दिखे। हर फ़ोन या कंप्यूटर अपनी पसंद अलग रखता है।", "Dark mode on": "डार्क मोड चालू",
+  "Default. Easier on the eyes, and in the evening.": "डिफ़ॉल्ट। आँखों के लिए आरामदायक, शाम को भी।", "Brighter; easier to read in strong daylight.": "ज़्यादा रोशन; तेज़ धूप में पढ़ना आसान।", "Party phone book": "पार्टी फ़ोन बुक", "Fill from past orders": "पुराने ऑर्डर से भरें",
+  "When a dealer's party orders again, the order form fills in their phone and delivery location from their last order. New orders keep it up to date by themselves; fill it once from past orders so repeat parties are known from day one.": "जब किसी डीलर की पार्टी दोबारा ऑर्डर करती है, तो ऑर्डर फ़ॉर्म उसके पिछले ऑर्डर से फ़ोन और डिलीवरी की जगह भर देता है। नए ऑर्डर इसे अपने-आप अपडेट रखते हैं; पुराने ऑर्डर से एक बार भर दें ताकि दोबारा आने वाली पार्टियाँ पहले दिन से पहचानी जाएँ।",
+  "Filled from the order of": "इस ऑर्डर से भरा गया:", "Change it if it's different.": "अलग हो तो बदल दें।", "Other numbers used for this name:": "इस नाम के दूसरे नंबर:", "Nothing on hold": "कुछ भी होल्ड पर नहीं", "No advance orders": "कोई एडवांस ऑर्डर नहीं", "on hold": "होल्ड पर", "scheduled": "शेड्यूल",
   "These open orders have no dispatch area yet, so only you can see them. Pick one and the order goes to that area's people.": "इन खुले ऑर्डर का अभी कोई डिस्पैच क्षेत्र नहीं है, इसलिए ये सिर्फ़ आपको दिखते हैं। क्षेत्र चुनें, ऑर्डर उस क्षेत्र के लोगों के पास चला जाएगा।",
   "Each person sees and handles only the orders of the areas ticked for them. The Admin sees every area. Anyone can enter an order for any area; it then shows to that area's people.": "हर व्यक्ति को सिर्फ़ उसके टिक किए क्षेत्रों के ऑर्डर दिखते हैं। एडमिन को सब दिखता है। कोई भी किसी भी क्षेत्र का ऑर्डर डाल सकता है; वह उस क्षेत्र के लोगों को दिखता है।",
   "New Order": "नया ऑर्डर", "Orders": "ऑर्डर", "Summary": "सारांश", "Stock": "स्टॉक", "Settings": "सेटिंग्स",
@@ -1449,7 +1452,41 @@ document.addEventListener("click", async e => {
 });
 
 /* ---------- Dealers ---------- */
+// the Admin fills the party book once from past orders (12 Dec 2026); later orders keep it up to date by themselves
+function renderPartyBookPanel(){
+  const box = $("partyBookPanel"); if (!box) return; box.hidden = !S.isAdmin; if (!S.isAdmin || box.dataset.done) return; box.dataset.done = "1";
+  box.innerHTML = `<h3>${T("Party phone book")}</h3>
+    <p class="sub">${T("When a dealer's party orders again, the order form fills in their phone and delivery location from their last order. New orders keep it up to date by themselves; fill it once from past orders so repeat parties are known from day one.")}</p>
+    <div class="row-actions"><select id="pb-months" aria-label="How far back"><option value="3">Last 3 months</option><option value="6" selected>Last 6 months</option><option value="12">Last 12 months</option></select>
+    <button class="btn" type="button" id="pb-fill">${T("Fill from past orders")}</button><span class="hint" id="pb-msg"></span></div>`;
+  $("pb-fill").addEventListener("click", fillPartyBook);
+}
+async function fillPartyBook(){
+  const btn = $("pb-fill"), msg = $("pb-msg"), months = +$("pb-months").value;
+  const from = dayKey(Date.now() - months * 30.5 * 864e5), to = dayKey(Date.now());
+  btn.disabled = true; msg.textContent = "Reading orders since " + fmtDay(from) + "…";
+  try {
+    const list = (await fetchOrders(from, to)).filter(o => o.dealer && o.party && digits10(o.phone).length === 10).sort((a, b) => a.orderAt - b.orderAt);
+    const books = new Map();
+    for (const o of list) { const dk = pKey(o.dealer), k = pKey(o.party); if (!dk || !k) continue;
+      const b = books.get(dk) || (books.set(dk, { dealer: o.dealer, parties: {} }).get(dk)); b.dealer = o.dealer;
+      b.parties[k] = partyEntry(b.parties, b.parties[k], { dealer: o.dealer, party: o.party, phone: o.phone, location: o.location, orderAt: o.orderAt }); b.parties[k].by = o.createdBy || ""; }
+    // keep any entry saved since that is newer than the past orders
+    let n = 0, batch = writeBatch(fdb), inBatch = 0;
+    for (const [dk, b] of books) {
+      const cur = await partyBook(b.dealer) || {};
+      for (const [k, e] of Object.entries(b.parties)) if (cur[k] && (cur[k].at || 0) > (e.at || 0)) b.parties[k] = cur[k];
+      Object.assign(cur, b.parties); n += Object.keys(b.parties).length;
+      batch.set(fsDoc(fdb, "partybook", dk), { dealer: b.dealer, parties: b.parties, updatedAt: Date.now() }, { merge: true });
+      if (++inBatch === 400) { await batch.commit(); batch = writeBatch(fdb); inBatch = 0; }
+    }
+    if (inBatch) await batch.commit();
+    msg.textContent = `Done: ${n} parties of ${books.size} dealers, from ${list.length} orders since ${fmtDay(from)}.`;
+  } catch (e) { msg.textContent = "Couldn't fill it: " + failMsg(e); }
+  btn.disabled = false;
+}
 function renderDealers(){
+  renderPartyBookPanel();
   const box = $("dealerEditor"), cnt = $("dealerCount");
   if (cnt) { cnt.textContent = "(" + S.dealers.length + ")"; cnt.hidden = !S.dealers.length; }   // "Authorised dealers (42)"
   if (box.contains(document.activeElement) && document.activeElement.tagName === "INPUT") return;
@@ -1586,7 +1623,7 @@ function validate(d, keepDealer){
 // To add a tab later: add a <button class="tab" data-v="NAME"> in index.html, a <section id="v-NAME"> (or a
 // <div class="topview" id="t-NAME"> with its own switch), and list it in TOP below.
 const TOP = { new: "v-new", orders: "t-orders", summary: "v-summary", brief: "v-brief", stock: "v-stock", settings: "t-settings" };
-const SUBS = { orders: ["queue", "hold", "sched", "orders"], settings: ["dealers", "vehicles", "products", "team"] };
+const SUBS = { orders: ["queue", "hold", "sched", "orders"], settings: ["dealers", "vehicles", "products", "team", "display"] };
 S.sub = { orders: "queue", settings: "dealers" };
 const onPage = (top, sub) => S.view === top && (!sub || S.sub[top] === sub);
 function saveNav(){ try { localStorage.setItem("cod.nav", JSON.stringify({ view: S.view, sub: S.sub })); } catch(e){} }
@@ -1654,6 +1691,23 @@ function setLang(l){
   applyLang();
   if (S.role) { render(); if (S.isAdmin) renderPerms(); if (S.lastId) showTicket(); }
 }
+
+/* ---------- theme (12 Dec 2026): dark by default; light if chosen under Settings → Display, kept on this device.
+   Applied before the page draws (a line in index.html's head), and to the Stock page inside it. ---------- */
+const themeNow = () => { try { return localStorage.getItem("dhs.theme") === "light" ? "light" : "dark"; } catch(e){ return "dark"; } };
+function applyTheme(t){
+  document.documentElement.setAttribute("data-theme", t);
+  const m = $("themeColor"); if (m) m.setAttribute("content", t === "light" ? "#ffffff" : "#13171a");
+  try { const f = $("stockFrame"); if (f && f.contentDocument) f.contentDocument.documentElement.setAttribute("data-theme", t); } catch(e){}
+  for (const r of document.querySelectorAll('input[name="theme"]')) r.checked = r.value === t;
+}
+document.addEventListener("change", e => {
+  if (e.target.name !== "theme") return;
+  const t = e.target.value === "light" ? "light" : "dark";
+  try { localStorage.setItem("dhs.theme", t); } catch(ex){}
+  applyTheme(t); toast(t === "light" ? "Light mode on" : "Dark mode on");
+});
+applyTheme(themeNow());
 
 /* ---------- account menu: Help, language, Sign out ---------- */
 function setMenu(open, focusBtn){
@@ -1743,6 +1797,60 @@ document.addEventListener("click", e => { const b = e.target.closest(".segb"); i
 
 /* ---------- duplicate check: same dealer and same party (or phone) within 12 hours. Uses orders already on screen: no reads. */
 const normName = s => (s || "").toLowerCase().replace(/[^a-z0-9\u0900-\u097f]+/g, " ").trim();
+
+/* ---------- Party book (12 Dec 2026) ----------
+   Each dealer's parties with the phone and location of their last order (partybook/<dealer key>, one record per dealer),
+   so a repeat party's number is filled in by itself. Names match ignoring spaces, dots, capitals and "M/S". The latest
+   number wins; up to three earlier numbers are kept and offered, in case two customers share a name. */
+const pKey = s => String(s || "").toLowerCase().replace(/\bm\s*\/\s*s\b\.?/g, " ").replace(/[^a-z0-9\u0900-\u097f]+/g, "");
+const PB = new Map();   // dealer key → promise of that dealer's parties
+function partyBook(dealer){
+  const k = pKey(dealer); if (!k) return Promise.resolve(null);
+  if (!PB.has(k)) PB.set(k, getDoc(fsDoc(fdb, "partybook", k)).then(s => s.exists() ? (s.data().parties || {}) : {}).catch(() => { PB.delete(k); return {}; }));
+  return PB.get(k);
+}
+function partyEntry(book, old, d){
+  const ph = digits10(d.phone);
+  const others = !old ? [] : [...(digits10(old.phone) !== ph ? [{ phone: old.phone, location: old.location || "", at: old.at || 0 }] : []), ...(old.others || [])]
+    .filter((x, i, a) => digits10(x.phone) && digits10(x.phone) !== ph && a.findIndex(y => digits10(y.phone) === digits10(x.phone)) === i).slice(0, 3);
+  return { party: String(d.party || "").trim(), phone: String(d.phone || "").trim(), location: String(d.location || "").trim() || (old && old.location) || "", at: d.orderAt || Date.now(), by: S.me || "", others };
+}
+// after an order is saved: remember its party's number (only a full 10-digit number; only when something changed)
+async function rememberParty(d){
+  if (!d || !d.dealer || !d.party || digits10(d.phone).length !== 10) return;
+  const dk = pKey(d.dealer), k = pKey(d.party); if (!dk || !k) return;
+  const book = await partyBook(d.dealer); if (!book) return;
+  const old = book[k];
+  if (old && digits10(old.phone) === digits10(d.phone) && (!String(d.location || "").trim() || old.location === String(d.location).trim()) && (old.at || 0) >= (d.orderAt || 0)) return;
+  const entry = partyEntry(book, old, d); book[k] = entry;
+  try { await setDoc(fsDoc(fdb, "partybook", dk), { dealer: d.dealer, parties: { [k]: entry }, updatedAt: Date.now() }, { merge: true }); } catch (e) {}
+}
+// the order form: the dealer's parties as suggestions, and the phone and location of a known party
+async function partyFill(){
+  const dealer = $("f-dealer").value, party = $("f-party").value, list = $("f-partyList"), note = $("f-partyNote");
+  if (!list || !note) return;
+  const book = await partyBook(dealer);
+  if (dealer !== $("f-dealer").value) return;   // the dealer changed meanwhile
+  list.innerHTML = book ? Object.values(book).sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 300).map(e => `<option value="${esc(e.party)}"></option>`).join("") : "";
+  const e = book && party.trim() ? book[pKey(party)] : null;
+  if (!e) { note.hidden = true; note.innerHTML = ""; note.dataset.key = ""; return; }
+  // the same party still shown: leave the note as it is (a tap on one of its numbers is under way)
+  const nk = pKey(dealer) + "|" + pKey(party); if (!note.hidden && note.dataset.key === nk) return;
+  note.dataset.key = nk;
+  const ph = $("f-phone"), loc = $("f-location");
+  if (e.party && $("f-party").value.trim() !== e.party) $("f-party").value = e.party;   // the spelling used before, so names stay the same
+  if (!ph.value.trim() || ph.value === S.autoPh) { ph.value = e.phone || ""; S.autoPh = ph.value; }
+  if (e.location && (!loc.value.trim() || loc.value === S.autoLoc)) { loc.value = e.location; S.autoLoc = loc.value; }
+  note.hidden = false;
+  note.innerHTML = `<span>${T("Filled from the order of")} <b>${esc(fmtDay(dayKey(e.at || Date.now())))}</b>${e.by ? " · " + esc(nameOf(e.by)) : ""}. ${T("Change it if it's different.")}</span>`
+    + ((e.others || []).length ? ` <span class="others">${T("Other numbers used for this name:")} ${e.others.map(x => `<button type="button" class="btn sm ghost" data-otherph="${esc(x.phone)}" data-otherloc="${esc(x.location || "")}">${esc(x.phone)}${x.location ? " · " + esc(x.location) : ""}</button>`).join(" ")}</span>` : "");
+}
+document.addEventListener("click", ev => {
+  const b = ev.target.closest("[data-otherph]"); if (!b) return;
+  $("f-phone").value = b.dataset.otherph; S.autoPh = b.dataset.otherph;
+  if (b.dataset.otherloc) { $("f-location").value = b.dataset.otherloc; S.autoLoc = b.dataset.otherloc; }
+  toast("Phone set to " + b.dataset.otherph);
+});
 const digits10 = s => (s || "").replace(/\D/g, "").slice(-10);
 function findDup(d){
   const p = normName(d.party), ph = digits10(d.phone);
@@ -1751,6 +1859,10 @@ function findDup(d){
 }
 function clearDup(){ if (!S.dupOk) return; S.dupOk = null; $("saveBtn").textContent = "Add order"; $("formHint").textContent = ""; }
 $("orderForm").addEventListener("input", clearDup);
+$("f-party").addEventListener("change", partyFill);
+$("f-party").addEventListener("blur", partyFill);
+$("f-dealer").addEventListener("change", partyFill);
+$("f-party").addEventListener("input", () => { const n = $("f-partyNote"); if (n && !n.hidden) { n.hidden = true; n.dataset.key = ""; } });
 // the depot list follows the area picked (its depots and JK Factory)
 function fillDepots(areaId, depotId){
   const a = $(areaId), d = $(depotId); if (!a || !d) return;
@@ -1789,7 +1901,8 @@ $("orderForm").addEventListener("submit", e => {
   if (later) data.schedAt = Date.parse(deliver + "T00:00:00");
   const away = !myAreas().includes(d.area) ? " It goes to the " + d.area + " team and won't show on your screens." : "";
   commit(setDoc(ref, data), [day], (later ? "Advance order for " + longDay(deliver) + ". It waits under Orders → Scheduled." : away ? "Order saved for " + d.area + "." : "") + away);
-  $("formHint").textContent = "";
+  rememberParty(data);
+  $("formHint").textContent = ""; S.autoPh = S.autoLoc = ""; if ($("f-partyNote")) { $("f-partyNote").hidden = true; }
   for (const k of ["dealer","party","phone","location","vehicle","driver","driverPhone","depot","remarks"]) $("f-"+k).value = "";
   defaultArea(true);
   $("f-items").innerHTML = itemsInner("f-", []); itemsTotal($("f-items"));
@@ -1943,6 +2056,7 @@ document.addEventListener("submit", async e => {
     if (at != null && hasPhone(orig) && !hasPhone(d)) return toast("A dispatched order needs the customer's phone number.");
     upd.open = mark !== "Cancelled" && at == null;
     commit(orderWrite(id, orig, upd), [orig.day, upd.day], d.area !== areaOf(orig) ? "Order moved to " + d.area : "Order updated", id); closeSheet();
+    rememberParty({ ...orig, ...upd, orderAt: Date.now() });
   }
   if (e.target.id === "reschedForm") {
     e.preventDefault();
@@ -2051,7 +2165,7 @@ function comboOpen(inp){
   list.hidden = false; inp.setAttribute("aria-expanded", "true"); list.dataset.on = "-1";
 }
 function comboClose(inp){ const list = inp.nextElementSibling; list.hidden = true; inp.setAttribute("aria-expanded", "false"); }
-function comboPick(inp, v){ inp.value = v; comboClose(inp); if (inp.dataset.kind === "vehicle") fillDriver(inp); }
+function comboPick(inp, v){ inp.value = v; comboClose(inp); if (inp.dataset.kind === "vehicle") fillDriver(inp); if (inp.id === "f-dealer") partyFill(); }
 document.addEventListener("focusin", e => { if (e.target.matches(".combo input")) comboOpen(e.target); });
 document.addEventListener("focusout", e => { if (e.target.matches(".combo input")) setTimeout(() => { if (document.activeElement !== e.target) comboClose(e.target); }, 120); });
 document.addEventListener("input", e => { if (e.target.matches(".combo input")) comboOpen(e.target); });
@@ -2513,7 +2627,7 @@ document.addEventListener("change", async e => {
 /* ---------- Refresh (next to "Live") ----------
    Loads the newer version if one has been uploaded since this page opened; otherwise reconnects every live list
    and reloads the Summary totals, without reloading the page. Change APP_VERSION with every upload. */
-const APP_VERSION = "2026-12-03c";
+const APP_VERSION = "2026-12-12";
 async function refreshNow(){
   const b = $("refreshBtn"); if (!b || b.disabled || !S.me) return;
   b.disabled = true; b.classList.add("spin");

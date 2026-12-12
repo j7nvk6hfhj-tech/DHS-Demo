@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>DHS Logistics - Orders Dashboard (Alpha)</title>
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#13171a" id="themeColor">
+<script>/* Theme (12 Dec 2026): dark by default; light if chosen under Settings → Display (kept on this device) */
+try{var dt=localStorage.getItem("dhs.theme")==="light"?"light":"dark";}catch(e){var dt="dark";}document.documentElement.setAttribute("data-theme",dt);</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="DHS Logistics">
@@ -185,6 +187,18 @@ h1 .alpha{font-size:.62em;font-weight:600;color:var(--accent-ink);white-space:no
 .qcard.fac .qpos{color:var(--sched)}
 .pill.Factory{background:var(--sched-soft);color:var(--sched)}
 .fachead{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line,#ccc)}
+/* theme choice (12 Dec 2026) */
+.themepick{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.tcard{display:grid;gap:6px;padding:14px;border:2px solid var(--line);border-radius:var(--r);cursor:pointer;background:var(--surface)}
+.tcard:has(input:checked){border-color:var(--accent)}.tcard input{position:absolute;opacity:0;pointer-events:none}
+.tcard:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}.tcard b,.tcard small{text-transform:none;letter-spacing:0;font-weight:inherit}.tcard b{font-size:17px;font-weight:700;color:var(--ink)}.tcard small{font-size:14px;color:var(--muted)}
+.tprev{display:grid;gap:6px;padding:12px;border-radius:8px;height:92px;align-content:start}
+.tprev i{display:block;height:12px;border-radius:4px}.tprev i:first-child{width:55%;height:16px}.tprev i:nth-child(3){width:75%}
+.tprev.dark{background:#13171a;border:1px solid #2f383e}.tprev.dark i{background:#2f383e}.tprev.dark i:first-child{background:#f0b429}
+.tprev.light{background:#f4f6f7;border:1px solid #d9dee1}.tprev.light i{background:#d9dee1}.tprev.light i:first-child{background:#e0a100}
+/* party book (12 Dec 2026) */
+.pnote{font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-top:-4px}
+.pnote b{color:var(--ink)}.pnote .others{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 /* dispatch areas (3 Dec 2026) */
 .areahead{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-top:22px;padding:6px 0 6px 12px;border-left:4px solid var(--ink);border-bottom:0;font-size:1.2rem;font-weight:800}
 .areahead .hint{font-size:.8rem;font-weight:600}
@@ -500,9 +514,10 @@ td.okc{color:var(--done);font-weight:600}
         <div id="lastTicket" hidden></div>
         <form class="oform" id="orderForm" autocomplete="off">
           <div class="fld combo s3"><label for="f-dealer"><span data-t>Dealer</span> <span class="req">*</span></label><input id="f-dealer" required autocomplete="off" role="combobox" aria-expanded="false" aria-controls="f-dealer-list" placeholder="Type or pick a dealer"><div class="combo-list" id="f-dealer-list" role="listbox" hidden></div></div>
-          <div class="fld s3"><label for="f-party"><span data-t>Party / customer</span> <span class="req">*</span></label><input id="f-party" required placeholder="e.g. Sharma Builders"></div>
+          <div class="fld s3"><label for="f-party"><span data-t>Party / customer</span> <span class="req">*</span></label><input id="f-party" required placeholder="e.g. Sharma Builders" list="f-partyList" autocomplete="off"><datalist id="f-partyList"></datalist></div>
           <div class="fld s2"><div class="lblrow"><label for="f-phone"><span data-t>Phone</span></label><span class="lblnote">needed before dispatch</span></div><input id="f-phone" inputmode="tel" placeholder="98xxxxxxxx"></div>
           <div class="fld s4"><label for="f-location"><span data-t>Delivery location</span></label><input id="f-location" placeholder="e.g. Rajpur Road, near Jakhan"></div>
+          <div class="fld s6 pnote" id="f-partyNote" hidden aria-live="polite"></div>
           <div class="fld s6"><label><span data-t>Products &amp; bags (50 kg)</span> <span class="req">*</span></label><div class="items" id="f-items"></div></div>
           <div class="fld s2"><label for="f-area"><span data-t>Dispatch area</span> <span class="req">*</span></label><select id="f-area" required><option value="">Select area</option><option>TP/Harrawala</option><option>Rishikesh</option><option>Doiwala</option><option>Vikasnagar</option></select></div>
           <div class="fld s2"><div class="lblrow"><label for="f-orderAt"><span data-t>Order date &amp; time</span> <span class="req">*</span></label><span class="lblnote" id="f-orderAt-hint" hidden>Set when you save</span></div><input type="datetime-local" id="f-orderAt" required></div>
@@ -616,11 +631,13 @@ td.okc{color:var(--done);font-weight:600}
     <button class="segb" type="button" role="tab" data-top="settings" data-sub="vehicles" aria-selected="false"><span data-t>Vehicles</span></button>
     <button class="segb" type="button" role="tab" data-top="settings" data-sub="products" aria-selected="false" hidden><span data-t>Products</span></button>
     <button class="segb" type="button" role="tab" data-top="settings" data-sub="team" aria-selected="false" hidden><span data-t>Team &amp; emails</span></button>
+    <button class="segb" type="button" role="tab" data-top="settings" data-sub="display" aria-selected="false"><span data-t>Display</span></button>
   </div>
   <!-- DEALERS -->
   <section class="view" id="v-dealers" hidden>
     <div class="head"><div><h2><span data-t>Authorised dealers</span> <span class="hcount" id="dealerCount" hidden></span></h2><p class="sub">These names fill the Dealer list on every order.</p></div></div>
     <div class="panel" id="dealerEditor"></div>
+    <div class="panel" id="partyBookPanel" hidden></div>
   </section>
 
   <!-- PRODUCTS (18 Nov 2026): the Admin adds products; they appear everywhere products do -->
@@ -636,6 +653,15 @@ td.okc{color:var(--done);font-weight:600}
   </section>
 
   <!-- VEHICLES -->
+  <!-- DISPLAY (12 Dec 2026): dark (default) or light, for this device -->
+  <section class="view" id="v-display" hidden>
+    <div class="head"><div><h2 data-t>Display</h2><p class="sub">How the dashboard looks on this device. Each phone or computer keeps its own choice.</p></div></div>
+    <div class="panel themepick" role="radiogroup" aria-label="Theme">
+      <label class="tcard"><input type="radio" name="theme" value="dark"><span class="tprev dark" aria-hidden="true"><i></i><i></i><i></i></span><b data-t>Dark</b><small data-t>Default. Easier on the eyes, and in the evening.</small></label>
+      <label class="tcard"><input type="radio" name="theme" value="light"><span class="tprev light" aria-hidden="true"><i></i><i></i><i></i></span><b data-t>Light</b><small data-t>Brighter; easier to read in strong daylight.</small></label>
+    </div>
+  </section>
+
   <section class="view" id="v-vehicles" hidden>
     <div class="head"><div><h2 data-t>Vehicles &amp; GPS tracking</h2><p class="sub">Paste a truck&#39;s WheelsEye link; orders with that vehicle number then show Track.</p></div></div>
     <div class="panel" id="vehicleBox"></div>
