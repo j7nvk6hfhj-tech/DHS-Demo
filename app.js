@@ -3,8 +3,22 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/fireba
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword,
   createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager, doc as fsDoc, collection as fsCollection,
-  getDoc, getDocFromServer, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, query, where, writeBatch, increment } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+  getDoc, getDocFromServer, getDocs, setDoc as fsSetDoc, updateDoc as fsUpdateDoc, deleteDoc as fsDeleteDoc, onSnapshot, query, where,
+  writeBatch as fsWriteBatch, increment } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
+
+/* ---------- Enter demo (28 Dec 2026): the Admin sees the dashboard exactly as one of the team sees it.
+   While the demo is on, nothing is kept anywhere: every database save is turned away here, before it leaves the page,
+   with "Demo: nothing is saved."; nothing is written to the device either (no downloads, and the screen, language and theme
+   choices made in the demo are not remembered). Exit demo reloads the page, so the Admin comes back exactly as before. ---------- */
+const DEMO = { on: false, me: "", who: "", role: "" };
+const demoNo = () => Promise.reject(Object.assign(new Error("Demo: nothing is saved."), { code: "demo" }));
+const setDoc = (...a) => DEMO.on ? demoNo() : fsSetDoc(...a);
+const updateDoc = (...a) => DEMO.on ? demoNo() : fsUpdateDoc(...a);
+const deleteDoc = (...a) => DEMO.on ? demoNo() : fsDeleteDoc(...a);
+// a batch is checked when it is sent, so one started just before the demo can't be sent during it either
+const writeBatch = db => { const real = fsWriteBatch(db), b = { set: (...a) => (real.set(...a), b), update: (...a) => (real.update(...a), b),
+  delete: (...a) => (real.delete(...a), b), commit: () => DEMO.on ? demoNo() : real.commit() }; return b; };
 
 /* =====================================================================
    HOW DATA IS LOADED (keeps Firebase reads low)
@@ -78,7 +92,17 @@ const HI = {
   // dispatch areas (3 Dec 2026)
   "Dispatch area": "डिस्पैच क्षेत्र", "Dispatch areas": "डिस्पैच क्षेत्र", "Pick an area": "क्षेत्र चुनें", "No area yet": "अभी कोई क्षेत्र नहीं",
   "All areas": "सभी क्षेत्र", "Not set yet: sees every area": "अभी तय नहीं: सभी क्षेत्र दिखते हैं", "No area: sees no orders": "कोई क्षेत्र नहीं: कोई ऑर्डर नहीं दिखता",
-  "Queue is clear": "कतार खाली है", "Display": "डिस्प्ले", "Dark": "डार्क", "Light": "लाइट", "Light mode on": "लाइट मोड चालू", "How the dashboard looks on this device. Each phone or computer keeps its own choice.": "इस डिवाइस पर डैशबोर्ड कैसा दिखे। हर फ़ोन या कंप्यूटर अपनी पसंद अलग रखता है।", "Dark mode on": "डार्क मोड चालू",
+  "Queue is clear": "कतार खाली है",
+  "Enter demo": "डेमो खोलें", "Exit demo": "डेमो बंद करें", "Demo": "डेमो", "Nothing is saved": "कुछ सेव नहीं होता",
+  "Seeing the dashboard as": "डैशबोर्ड किसकी नज़र से", "No one yet": "अभी कोई नहीं", "Every area": "सभी एरिया", "Going back…": "वापस जा रहे हैं…",
+  "See the dashboard exactly as each person sees it: their tabs, buttons and areas, with today's real orders. Nothing you do in the demo is saved.": "हर व्यक्ति को डैशबोर्ड जैसा दिखता है, ठीक वैसा देखें: उनके टैब, बटन और एरिया, आज के असली ऑर्डर के साथ। डेमो में आप जो भी करें, कुछ सेव नहीं होता।",
+  "See it as someone new would, with every area": "नए व्यक्ति की नज़र से देखें, सभी एरिया के साथ",
+  "Demo: nothing is saved.": "डेमो: कुछ सेव नहीं हुआ।",
+  "This is a demo. Tap Exit demo at the top to leave it.": "यह डेमो है। बाहर निकलने के लिए ऊपर 'डेमो बंद करें' दबाएँ।",
+  "WhatsApp doesn't open in the demo.": "डेमो में व्हाट्सऐप नहीं खुलता।", "Downloads are off in the demo.": "डेमो में डाउनलोड बंद है।",
+  "The stock book isn't part of the demo": "स्टॉक बुक डेमो में नहीं है",
+  "It has its own sign-in, so in the demo it would open as yours, with every right. Exit the demo to open it.": "इसका अपना साइन-इन है, इसलिए डेमो में यह आपके नाम से, सारे अधिकारों के साथ खुलती। इसे खोलने के लिए डेमो बंद करें।",
+  "can see it and make changes.": "इसे देख सकते हैं और बदलाव कर सकते हैं।", "can see it, but can't change anything.": "इसे देख सकते हैं, पर कुछ बदल नहीं सकते।", "Display": "डिस्प्ले", "Dark": "डार्क", "Light": "लाइट", "Light mode on": "लाइट मोड चालू", "How the dashboard looks on this device. Each phone or computer keeps its own choice.": "इस डिवाइस पर डैशबोर्ड कैसा दिखे। हर फ़ोन या कंप्यूटर अपनी पसंद अलग रखता है।", "Dark mode on": "डार्क मोड चालू",
   "Default. Easier on the eyes, and in the evening.": "डिफ़ॉल्ट। आँखों के लिए आरामदायक, शाम को भी।", "Brighter; easier to read in strong daylight.": "ज़्यादा रोशन; तेज़ धूप में पढ़ना आसान।", "Party phone book": "पार्टी फ़ोन बुक", "Fill from past orders": "पुराने ऑर्डर से भरें",
   "When a dealer's party orders again, the order form fills in their phone and delivery location from their last order. New orders keep it up to date by themselves; fill it once from past orders so repeat parties are known from day one.": "जब किसी डीलर की पार्टी दोबारा ऑर्डर करती है, तो ऑर्डर फ़ॉर्म उसके पिछले ऑर्डर से फ़ोन और डिलीवरी की जगह भर देता है। नए ऑर्डर इसे अपने-आप अपडेट रखते हैं; पुराने ऑर्डर से एक बार भर दें ताकि दोबारा आने वाली पार्टियाँ पहले दिन से पहचानी जाएँ।",
   "Filled from the order of": "इस ऑर्डर से भरा गया:", "Change it if it's different.": "अलग हो तो बदल दें।", "Other numbers used for this name:": "इस नाम के दूसरे नंबर:", "Nothing on hold": "कुछ भी होल्ड पर नहीं", "No advance orders": "कोई एडवांस ऑर्डर नहीं", "on hold": "होल्ड पर", "scheduled": "शेड्यूल",
@@ -136,6 +160,7 @@ const t = s => S.lang === "hi" && HI[s] ? HI[s] : s;
 
 function toast(msg){ const t=$("toast"); t.textContent=msg; t.hidden=false; clearTimeout(toast.t); toast.t=setTimeout(()=>t.hidden=true, 3200); }
 function failMsg(e){
+  if (e && e.code === "demo") return "Demo: nothing is saved.";
   if (e && e.code === "permission-denied") return "The database refused this change. Reload the page and try again; if it happens again, tell your Admin.";
   if (e && e.code === "resource-exhausted") return "Daily free limit reached. Ask the Admin to check the Firebase plan.";
   return "Couldn't save. Check your connection and try again.";
@@ -316,7 +341,7 @@ async function loadEta(){
     // each area's own pace (3 Dec 2026), learned from the days that record the area (days before that get it when the Admin
     // recalculates their month); used for an area's orders once it has enough working days, else the overall pace
     S.etaA = {}; for (const a of AREAS) S.etaA[a] = etaModel(flows.filter(f => f[3] === a), S.today);
-    try { localStorage.setItem("dhs.eta", JSON.stringify({ day: S.today, model: S.eta, byArea: S.etaA })); } catch(e){}
+    if (!DEMO.on) try { localStorage.setItem("dhs.eta", JSON.stringify({ day: S.today, model: S.eta, byArea: S.etaA })); } catch(e){}
     render();
   } catch(e){ /* no estimate this time; the rest of the dashboard is unaffected */ }
 }
@@ -1225,7 +1250,7 @@ async function recalcMonth(){
     const ops = [];
     for (const k of days){ const s = daySummary(k, by[k] || []); S.sums.set(k, s); ops.push(["set", fsDoc(fdb, "daysum", k), s]); }
     await writeAll(ops); S.sumAt[m] = Date.now(); toast("Month totals recalculated");
-    try { localStorage.removeItem("dhs.eta"); } catch(e){} S.eta = null; loadEta();   // the estimate learns from the rebuilt days straight away
+    if (!DEMO.on) try { localStorage.removeItem("dhs.eta"); } catch(e){} S.eta = null; loadEta();   // the estimate learns from the rebuilt days straight away
   } catch(e){ toast(failMsg(e)); }
   btn.disabled = false; btn.textContent = "Recalculate month"; renderSummary();
 }
@@ -1626,7 +1651,7 @@ const TOP = { new: "v-new", orders: "t-orders", summary: "v-summary", brief: "v-
 const SUBS = { orders: ["queue", "hold", "sched", "orders"], settings: ["dealers", "vehicles", "products", "team", "display"] };
 S.sub = { orders: "queue", settings: "dealers" };
 const onPage = (top, sub) => S.view === top && (!sub || S.sub[top] === sub);
-function saveNav(){ try { localStorage.setItem("cod.nav", JSON.stringify({ view: S.view, sub: S.sub })); } catch(e){} }
+function saveNav(){ if (DEMO.on) return; try { localStorage.setItem("cod.nav", JSON.stringify({ view: S.view, sub: S.sub })); } catch(e){} }
 function showSub(top, sub){
   if (!SUBS[top] || !SUBS[top].includes(sub)) return;
   const btn = document.querySelector(`.segb[data-top="${top}"][data-sub="${sub}"]`); if (!btn || btn.hidden) sub = SUBS[top][0];
@@ -1687,10 +1712,84 @@ function applyLang(){
 }
 function setLang(l){
   S.lang = l === "hi" ? "hi" : "en";
-  try { localStorage.setItem("dhs.lang", S.lang); } catch(e){}
+  if (!DEMO.on) try { localStorage.setItem("dhs.lang", S.lang); } catch(e){}
   applyLang();
   if (S.role) { render(); if (S.isAdmin) renderPerms(); if (S.lastId) showTicket(); }
 }
+
+/* ---------- Enter demo (28 Dec 2026): the Admin picks someone (or a designation nobody has yet) and the dashboard
+   becomes theirs: their tabs, buttons, permissions and areas, on today's real orders. Nothing is saved (see DEMO at the top).
+   No extra database reads: it is drawn from what the Admin's page already has. ---------- */
+const DEMO_ROLES = ["dispatch", "dmo", "desk", "viewer"];
+const DEMO_NOONE = "demo:";                                   // + role: a designation nobody has yet, with every area
+const initials = n => (String(n || "").match(/[A-Za-z\u0900-\u097F]+/g) || ["?"]).slice(0, 2).map(w => w[0]).join("").toUpperCase();
+const tt = s => { const H = window.DHSHindi, r = S.lang === "hi" && H ? H.tr(s) : null; return r || t(s); };   // for words inside lists (options)
+const areasLine = m => Array.isArray(m.areas) && m.areas.length ? m.areas.filter(a => AREAS.includes(a)).join(", ") : "Every area";
+function demoPeople(){
+  return DEMO_ROLES.map(r => [r, S.members.filter(m => m.role === r && m.id !== DEMO.me).sort((a, b) => String(a.name || a.id).localeCompare(String(b.name || b.id)))]);
+}
+function openDemoPicker(){
+  if (!S.isAdmin || DEMO.on) return;
+  $("sheetCard").innerHTML = `<div><h3>${T("Enter demo")}</h3><p class="sub">${T("See the dashboard exactly as each person sees it: their tabs, buttons and areas, with today's real orders. Nothing you do in the demo is saved.")}</p></div>
+    ${demoPeople().map(([r, L]) => `<div class="dgrp"><div class="dcap">${T(ROLE_LABEL[r])}</div>
+      ${L.length ? L.map(m => `<button type="button" class="drow" data-demo="${esc(m.id)}"><span class="dmk" aria-hidden="true">${esc(initials(m.name || m.id))}</span><span class="dgrow"><b>${esc(m.name || m.id)}</b><small>${T(areasLine(m))}</small></span></button>`).join("")
+        : `<button type="button" class="drow" data-demo="${DEMO_NOONE + r}"><span class="dmk none" aria-hidden="true">?</span><span class="dgrow"><b>${T("No one yet")}</b><small>${T("See it as someone new would, with every area")}</small></span></button>`}</div>`).join("")}
+    <div class="actions"><button class="btn" type="button" data-act="close">${T("Close")}</button></div>`;
+  $("sheet").hidden = false; $("sheet").dataset.id = "";
+  setTimeout(() => { const b = $("sheetCard").querySelector(".drow"); if (b) b.focus(); }, 50);
+}
+function startDemo(id){
+  if (!DEMO.on && !S.isAdmin) return;
+  const noone = id.startsWith(DEMO_NOONE), role = noone ? id.slice(DEMO_NOONE.length) : null;
+  const m = noone ? null : S.members.find(x => x.id === id && x.id !== (DEMO.me || S.me));
+  if (noone ? !DEMO_ROLES.includes(role) : !(m && DEMO_ROLES.includes(m.role))) return;
+  if (!DEMO.on) { DEMO.me = S.me; DEMO.on = true; closeStockFrame(); }
+  DEMO.who = id; DEMO.role = noone ? role : m.role;
+  closeSheet(); setMenu(false);
+  S.me = noone ? "demo" : m.id;
+  applyRole(DEMO.role, noone ? ROLE_LABEL[role] : (m.name || m.id), noone ? null : Array.isArray(m.areas) ? m.areas : null);
+  if (S.isViewer) S.vehicles = [];
+  S.lastId = null;
+  document.documentElement.classList.add("demo");
+  renderDemoBar();
+  renderMaint(); renderPerms(); renderReads(); renderJobWarn(); renderReport();
+  if (S.view === "brief") showView("new");
+  checkStock();
+  if (S.view === "stock") renderDemoStock();
+  render(); window.scrollTo(0, 0);
+}
+function renderDemoBar(){
+  const b = $("demoBar"); if (!b) return;
+  b.hidden = !DEMO.on; if (!DEMO.on) return;
+  const opts = demoPeople().map(([r, L]) => `<optgroup label="${esc(tt(ROLE_LABEL[r]))}">${(L.length ? L.map(m => [m.id, m.name || m.id]) : [[DEMO_NOONE + r, tt("No one yet")]])
+    .map(([v, n]) => `<option value="${esc(v)}"${v === DEMO.who ? " selected" : ""}>${esc(n)}</option>`).join("")}</optgroup>`).join("");
+  b.innerHTML = `<div class="wrap dbin"><span class="ddot" aria-hidden="true"></span>
+    <span class="dtx"><b>${T("Demo")}</b><small>${T("Nothing is saved")}</small></span>
+    <label class="dsel"><span class="sr">${T("Seeing the dashboard as")}</span><select id="demoSel">${opts}</select></label>
+    <span class="drole">${T(ROLE_LABEL[DEMO.role])}</span>
+    <button class="btn sm" type="button" id="demoExit">${T("Exit demo")}</button></div>`;
+  document.documentElement.style.setProperty("--dbh", b.offsetHeight + "px");
+}
+function renderDemoStock(){
+  const ph = $("demoStock"), f = $("stockFrame"); if (!ph || !f) return;
+  ph.hidden = !DEMO.on; f.hidden = DEMO.on; if (!DEMO.on) return;
+  const edit = S.isSup;   // the stock book lets the Admin, Supervisors and DMOs change it; everyone else with access only views
+  ph.innerHTML = `<h3>${T("The stock book isn't part of the demo")}</h3>
+    <p class="sub">${T("It has its own sign-in, so in the demo it would open as yours, with every right. Exit the demo to open it.")}</p>
+    <p><b>${esc(S.myName)}</b>: ${T(edit ? "can see it and make changes." : "can see it, but can't change anything.")}</p>`;
+}
+document.addEventListener("click", e => {
+  const t0 = e.target.closest && e.target.closest("[data-demo],#demoBtn,#demoExit,[data-g='signout'],#maintSignout,a.wa"); if (!t0) return;
+  if (t0.id === "demoBtn") { e.preventDefault(); setMenu(false); openDemoPicker(); return; }
+  if (t0.hasAttribute("data-demo")) { e.preventDefault(); startDemo(t0.getAttribute("data-demo")); return; }
+  if (t0.id === "demoExit") { e.preventDefault(); t0.disabled = true; t0.textContent = t("Going back…"); location.reload(); return; }
+  if (!DEMO.on) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (!$("menu").hidden) setMenu(false);
+  toast(t0.matches("a.wa") ? "WhatsApp doesn't open in the demo." : "This is a demo. Tap Exit demo at the top to leave it.");
+}, true);
+document.addEventListener("change", e => { if (e.target.id === "demoSel" && DEMO.on) startDemo(e.target.value); });
+window.addEventListener("resize", () => { if (DEMO.on) renderDemoBar(); });
 
 /* ---------- theme (12 Dec 2026): dark by default; light if chosen under Settings → Display, kept on this device.
    Applied before the page draws (a line in index.html's head), and to the Stock page inside it. ---------- */
@@ -1704,7 +1803,7 @@ function applyTheme(t){
 document.addEventListener("change", e => {
   if (e.target.name !== "theme") return;
   const t = e.target.value === "light" ? "light" : "dark";
-  try { localStorage.setItem("dhs.theme", t); } catch(ex){}
+  if (!DEMO.on) try { localStorage.setItem("dhs.theme", t); } catch(ex){}
   applyTheme(t); toast(t === "light" ? "Light mode on" : "Dark mode on");
 });
 applyTheme(themeNow());
@@ -1740,12 +1839,13 @@ async function checkStock(){
 // The ledger opens as a heading like the others: stock.html in a frame below the tabs, loaded the first time it's
 // opened and kept while the dashboard is open (switching headings costs no reads). It keeps nothing on the device.
 function loadStockFrame(){
-  const f = $("stockFrame"); if (!f) return null;
+  const f = $("stockFrame"); if (!f || DEMO.on) return null;
   // a fresh copy each time Stock is first opened, so an upload shows at once instead of after the browser's 10-minute copy (2 Dec 2026)
   if (!f.dataset.on) { f.dataset.on = "1"; f.src = "daybook.html?t=" + Date.now(); }
   return f;
 }
 function openStockFrame(){
+  if (DEMO.on) { renderDemoStock(); return; }
   if (!loadStockFrame()) return;
   window.scrollTo(0, 0); sizeStock();
 }
@@ -2201,6 +2301,7 @@ $("exportBtn").addEventListener("click", async () => {
   catch(ex){ toast("Download didn't start. Try again."); }
 });
 function downloadFile(name, data, type){
+  if (DEMO.on) return toast("Downloads are off in the demo.");   // nothing from the demo is kept, on the device either
   const blob = new Blob([data], { type }); const a = document.createElement("a");
   a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
@@ -2461,6 +2562,29 @@ function kickOut(d, atStart){
   stop(); signOut(auth).catch(() => {});
 }
 
+// What this person may see and do (their designation and areas), and the parts of the screen that go with it.
+// Used when signing in, and by Enter demo to show the dashboard as someone else.
+function applyRole(role, name, areas){
+  S.role = role; S.myName = name; S.meAreas = areas;
+  S.isAdmin = S.role === "admin"; S.isSup = S.role === "dispatch" || S.role === "dmo"; S.isDmo = S.role === "dmo"; S.isDesk = S.role === "desk"; S.isViewer = S.role === "viewer";
+  S.canWrite = !S.isViewer;                 // add, change and cancel orders (with the limits in changeBlock), WhatsApp
+  applyRights();
+  S.canBackdate = S.isAdmin;                // enter or change an order's date and time
+  S.canRefresh = S.isAdmin || S.isSup;      // Summary: refresh older days' totals
+  $("who").innerHTML = `<b>${esc(S.myName)}</b><span>${esc(S.me)}</span><span>${ROLE_LABEL[S.role]}</span>`;
+  $("demoBtn").hidden = !S.isAdmin || DEMO.on;
+  $("menuName").textContent = S.myName;
+  document.querySelector('.segb[data-sub="team"]').hidden = !S.isAdmin;
+  $("briefTab").hidden = !S.isAdmin; if (!S.isAdmin && S.view === "brief") showView("new");
+  document.querySelector('.segb[data-sub="products"]').hidden = !S.isAdmin;
+  layoutTabs();
+  document.querySelector('.segb[data-sub="vehicles"]').hidden = S.isViewer;
+  if (S.isViewer && onPage("settings", "vehicles")) showSub("settings", "dealers");
+  $("f-orderAt").disabled = !S.canBackdate; $("f-orderAt-hint").hidden = S.canBackdate; $("f-orderAt").value = toLocalInput(Date.now());
+  defaultArea(true);
+  $("saveBtn").disabled = !S.canWrite; $("formHint").textContent = S.canWrite ? "" : "You have view-only access.";
+  if (!S.isAdmin && onPage("settings", "team")) showSub("settings", "dealers");
+}
 async function boot(u){
   stop();
   if (!u) { const k = S.kickMsg; S.kickMsg = null; return gate("signin", k || undefined); }
@@ -2480,25 +2604,7 @@ async function boot(u){
     catch(e){ S.devWarn = failMsg(e); }
   }
   S.myAt = at;
-  S.role = m.data().role; S.myName = m.data().name || u.displayName || email;
-  S.meAreas = Array.isArray(md.areas) ? md.areas : null;
-  S.isAdmin = S.role === "admin"; S.isSup = S.role === "dispatch" || S.role === "dmo"; S.isDmo = S.role === "dmo"; S.isDesk = S.role === "desk"; S.isViewer = S.role === "viewer";
-  S.canWrite = !S.isViewer;                 // add, change and cancel orders (with the limits in changeBlock), WhatsApp
-  applyRights();
-  S.canBackdate = S.isAdmin;                // enter or change an order's date and time
-  S.canRefresh = S.isAdmin || S.isSup;      // Summary: refresh older days' totals
-  $("who").innerHTML = `<b>${esc(S.myName)}</b><span>${esc(S.me)}</span><span>${ROLE_LABEL[S.role]}</span>`;
-  $("menuName").textContent = S.myName;
-  document.querySelector('.segb[data-sub="team"]').hidden = !S.isAdmin;
-  $("briefTab").hidden = !S.isAdmin; if (!S.isAdmin && S.view === "brief") showView("new");
-  document.querySelector('.segb[data-sub="products"]').hidden = !S.isAdmin;
-  layoutTabs();
-  document.querySelector('.segb[data-sub="vehicles"]').hidden = S.isViewer;
-  if (S.isViewer && onPage("settings", "vehicles")) showSub("settings", "dealers");
-  $("f-orderAt").disabled = !S.canBackdate; $("f-orderAt-hint").hidden = S.canBackdate; $("f-orderAt").value = toLocalInput(Date.now());
-  defaultArea(true);
-  $("saveBtn").disabled = !S.canWrite; $("formHint").textContent = S.canWrite ? "" : "You have view-only access.";
-  if (!S.isAdmin && onPage("settings", "team")) showSub("settings", "dealers");
+  applyRole(md.role, md.name || u.displayName || email, Array.isArray(md.areas) ? md.areas : null);
   if (S.isAdmin && S.view === "settings" && S.navSaved && S.navSaved.sub && S.navSaved.sub.settings === "team") showSub("settings", "team");
   S.navSaved = null;
   gate("ok"); banner("");
@@ -2516,7 +2622,7 @@ function listen(email){
   unsubs.push(onSnapshot(query(fsCollection(fdb, "orders"), where("open", "==", true)), s => {
     S.pending = s.docs.map(d => ({ id: d.id, ...d.data() })); updateLiveDays(); render();
   }, onErr));
-  if (!S.isViewer) unsubs.push(onSnapshot(fsDoc(fdb, "config", "vehicles"), s => { S.vehicles = s.exists() && Array.isArray(s.data().list) ? s.data().list : []; render(); }, onErr));
+  if (!S.isViewer) unsubs.push(onSnapshot(fsDoc(fdb, "config", "vehicles"), s => { S.vehicles = DEMO.on && S.isViewer ? [] : s.exists() && Array.isArray(s.data().list) ? s.data().list : []; render(); }, onErr));
   else S.vehicles = [];
   unsubs.push(onSnapshot(fsCollection(fdb, "members"), s => { S.members = s.docs.map(d => ({ id: d.id, ...d.data() }));
     const me = S.members.find(x => x.id === S.me); if (me) S.meAreas = Array.isArray(me.areas) ? me.areas : null; defaultArea(); render(); }, onErr));
@@ -2627,7 +2733,7 @@ document.addEventListener("change", async e => {
 /* ---------- Refresh (next to "Live") ----------
    Loads the newer version if one has been uploaded since this page opened; otherwise reconnects every live list
    and reloads the Summary totals, without reloading the page. Change APP_VERSION with every upload. */
-const APP_VERSION = "2026-12-12";
+const APP_VERSION = "2026-12-28";
 async function refreshNow(){
   const b = $("refreshBtn"); if (!b || b.disabled || !S.me) return;
   b.disabled = true; b.classList.add("spin");
